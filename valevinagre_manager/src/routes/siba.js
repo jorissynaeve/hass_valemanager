@@ -312,10 +312,39 @@ router.post('/settings', (req, res) => {
   return backTo(req, res, 'config', from ? `Boekingen vanaf ${dates.formatDate(from)} worden meegeteld.` : 'Alle boekingen worden meegeteld.');
 });
 
-// Back-up: de volledige registratie als bestand (JSON)
+// Back-up: doorgestuurd en overgeslagen boekingen, 'tellen vanaf' en eigen vertalingen als één bestand (JSON)
 router.get('/export', (req, res) => {
-  res.setHeader('Content-Disposition', 'attachment; filename="siba-doorgestuurd.json"');
-  res.json(store.sent());
+  res.setHeader('Content-Disposition', 'attachment; filename="siba-backup.json"');
+  res.json({ type: 'valevinagre-siba-backup', version: 2, exportedAt: new Date().toISOString(), sent: store.sent(), sibaFrom: store.settings().sibaFrom || '', aliases: builderNames.aliases() });
+});
+
+// Terugzetten uit zo'n bestand. Er wordt alleen aangevuld: bestaande markeringen, een ingestelde 'tellen vanaf' en
+// bestaande vertalingen blijven ongewijzigd. Het oude formaat (alleen { id: { state } }) wordt ook gelezen.
+router.post('/restore', (req, res) => {
+  let data;
+  try { data = JSON.parse(String(req.body.backup || '')); } catch { return backTo(req, res, 'config', 'Dit is geen geldig back-upbestand (JSON).', true); }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return backTo(req, res, 'config', 'Dit is geen geldig back-upbestand.', true);
+  const isNew = data.type === 'valevinagre-siba-backup';
+  const marks = isNew ? data.sent : data;
+  const addedMarks = sent.restore(marks);
+  let from = false;
+  if (isNew && dates.isValidDate(String(data.sibaFrom || '')) && !store.settings().sibaFrom) {
+    store.saveSettings({ ...store.settings(), sibaFrom: data.sibaFrom });
+    from = true;
+  }
+  let aliasCount = 0;
+  const have = builderNames.aliases();
+  if (isNew) {
+    for (const type of ['country', 'doctype']) {
+      for (const [key, code] of Object.entries(data.aliases?.[type] || {})) {
+        if (key in have[type]) continue;
+        try { builderNames.addAlias(type, key, code); aliasCount += 1; } catch { /* ongeldige vertaling overslaan */ }
+      }
+    }
+  }
+  const parts = [`${addedMarks} markeringen`, `${aliasCount} vertalingen`];
+  if (from) parts.push('“tellen vanaf”');
+  return backTo(req, res, 'config', `Teruggezet: ${parts.join(', ')} (nieuw toegevoegd; bestaande gegevens bleven ongewijzigd).`);
 });
 
 module.exports = router;

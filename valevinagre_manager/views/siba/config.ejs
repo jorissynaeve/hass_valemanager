@@ -68,7 +68,23 @@
 
 <section class="card panel">
   <h2>Back-up</h2>
-  <p class="hint">Deze lijst (<%= sentCount %> doorgestuurd) staat nergens anders. Home Assistant neemt hem mee in een back-up van de add-on; je kunt hem ook zelf downloaden.</p>
+  <p class="hint">De registratie staat nergens anders: doorgestuurd (<%= sentCount %>) en overgeslagen boekingen, “tellen vanaf” en je eigen vertalingen. Home Assistant neemt dit mee in een back-up van de add-on; je kunt het ook zelf downloaden.</p>
   <div class="actions-row"><a class="btn-contour small" href="<%= url('/siba/export') %>">Download als bestand</a></div>
+  <h3>Terugzetten</h3>
+  <p class="hint">Kies een eerder gedownload bestand. Er wordt alleen aangevuld: bestaande markeringen, een ingestelde “tellen vanaf” en bestaande vertalingen blijven ongewijzigd.</p>
+  <form method="post" action="<%= url('/siba/restore') %>">
+    <div class="field"><label for="backup-file">Back-upbestand</label><input id="backup-file" type="file" accept=".json,application/json"></div>
+    <input type="hidden" name="backup" id="backup-text">
+    <div class="actions-row"><button class="btn" type="submit" id="backup-go" disabled>Terugzetten</button></div>
+  </form>
+  <script>
+    (function () {
+      var f = document.getElementById('backup-file'), t = document.getElementById('backup-text'), b = document.getElementById('backup-go');
+      f.addEventListener('change', function () {
+        var file = f.files[0]; if (!file) { b.disabled = true; return; }
+        var r = new FileReader(); r.onload = function () { t.value = r.result; b.disabled = false; }; r.readAsText(file);
+      });
+    })();
+  </script>
 </section>
 <%- include('../partials/footer') %>

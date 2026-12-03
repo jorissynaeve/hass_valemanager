@@ -42,7 +42,22 @@ function addSent(ids, source) {
   return added;
 }
 
+// Markeringen uit een back-up terugzetten ({ id: { state, at, source } }). Bestaande markeringen blijven ongewijzigd.
+function restore(entries) {
+  const all = { ...store.sent() };
+  let added = 0;
+  const ids = [];
+  for (const [id, e] of Object.entries(entries || {})) {
+    if (!/^[0-9]+$/.test(id) || all[id] || !e || !STATES.has(e.state)) continue;
+    all[id] = { state: e.state, at: typeof e.at === 'string' ? e.at : null, source: typeof e.source === 'string' ? e.source : 'back-up' };
+    ids.push(id);
+    added += 1;
+  }
+  if (added) { store.saveSent(all); dequeue(ids); }
+  return added;
+}
+
 // Tekst met id's (JSON-lijst, of gescheiden door spaties/komma's/regels) -> lijst
 const parseIds = (text) => String(text || '').match(/[0-9]+/g) || [];
 
-module.exports = { get, mark, addSent, parseIds };
+module.exports = { get, mark, addSent, restore, parseIds };

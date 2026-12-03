@@ -33,7 +33,7 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use(express.urlencoded({ extended: false }));
+app.use(express.urlencoded({ extended: false, limit: '2mb' }));
 app.use(express.static(path.join(__dirname, '..', 'public'), {
   setHeaders(res, filePath) {
     res.setHeader('Cache-Control', /\.(woff2|png)$/i.test(filePath) ? 'public, max-age=86400' : 'no-cache');
