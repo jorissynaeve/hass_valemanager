@@ -17,6 +17,12 @@ en niets naar SIBA verstuurd.
    Verloopt de sessie, dan toont de add-on dat en log je opnieuw in.
 3. Klik *Check-in-gegevens ophalen*.
 
+## Geheugen (Raspberry Pi)
+De browser (Chromium, plus Xvfb en x11vnc bij het inloggen) heeft ruim 300 MB nodig. Op een Pi met weinig RAM kan Home Assistant daardoor vastlopen.
+- De add-on start de browser alleen als er genoeg vrij geheugen is (standaard **400 MB**; zie *Configuratie → min_free_memory_mb*, `0` zet de controle uit). Anders krijg je een melding met het vrije geheugen. Stop dan apps die je niet gebruikt of start Home Assistant opnieuw.
+- Wordt het geheugen tijdens het gebruik kritiek (onder 100 MB), dan sluit de add-on de browser zelf af. De login of ophaalronde mislukt dan, maar Home Assistant blijft bereikbaar.
+- Het login-venster sluit vanzelf na 8 minuten.
+
 ## Gegevens
 Alles staat in de `/data`-map van de add-on (`settings.json`, `bookings.json`, `checkins.json`, `chrome-profile/`). Dat zijn persoonsgegevens
 van gasten en een Smoobu-sessie: neem deze map niet mee in een gedeelde back-up zonder dat te willen.

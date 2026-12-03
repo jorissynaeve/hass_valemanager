@@ -9,7 +9,8 @@ ENV NODE_ENV=production \
     CHROMIUM_PATH=/usr/bin/chromium \
     PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 \
     INGRESS_ONLY=1 \
-    TZ=Europe/Lisbon
+    TZ=Europe/Lisbon \
+    NODE_OPTIONS=--max-old-space-size=192
 
 WORKDIR /app
 COPY package.json ./

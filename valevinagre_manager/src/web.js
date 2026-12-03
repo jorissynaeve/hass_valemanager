@@ -13,6 +13,7 @@ const { spawn } = require('node:child_process');
 const { chromium } = require('playwright-core');
 const store = require('./store');
 const dates = require('./dates');
+const memory = require('./memory');
 const { parseCheckin } = require('./checkin');
 
 const BASE = 'https://login.smoobu.com';
@@ -21,7 +22,16 @@ const DISPLAY = ':99';
 const VNC_PORT = 5900;
 const CDP_PORT = 9222; // alleen op 127.0.0.1; Chromium bindt de debugpoort nooit aan andere interfaces
 const SCREEN = { width: 1280, height: 800 };
-const CHROMIUM_ARGS = ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu', '--no-first-run', '--no-default-browser-check'];
+// Zuinig: de add-on draait vaak op een Pi met weinig RAM. Alleen dingen uit die voor de login/het ophalen niet nodig zijn.
+// (Geen headless-modus en geen automatiseringsvlaggen: zie de uitleg bij Xvfb hieronder.)
+const CHROMIUM_ARGS = [
+  '--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
+  '--renderer-process-limit=2', '--js-flags=--max-old-space-size=256',
+  '--disk-cache-size=33554432', '--media-cache-size=1',
+  '--disable-extensions', '--disable-sync', '--disable-default-apps', '--disable-component-update',
+  '--disable-background-networking', '--disable-breakpad', '--metrics-recording-only', '--no-pings', '--mute-audio',
+  '--disable-features=OptimizationGuideModelDownloading,OptimizationHints,OptimizationGuideOnDeviceModel,Translate,MediaRouter,AutofillServerCommunication',
+];
 
 class SessionExpired extends Error {}
 
@@ -71,6 +81,9 @@ async function withPage(fn) {
   await ensureXvfb();
   const chrome = spawnChromium('about:blank');
   let browser;
+  let lowMem = null;
+  // Wordt het geheugen kritiek, dan stoppen we de browser meteen: beter een mislukte ophaalronde dan een vastgelopen Home Assistant.
+  const stopWatch = memory.watch((mb) => { lowMem = mb; console.warn(`[web] nog maar ${mb} MB geheugen vrij: browser gestopt`); chrome.kill('SIGKILL'); });
   try {
     if (!await waitFor(() => portOpen(CDP_PORT), 20_000)) throw new Error('Chromium start niet.');
     browser = await chromium.connectOverCDP(`http://127.0.0.1:${CDP_PORT}`, { timeout: 15_000 });
@@ -83,7 +96,11 @@ async function withPage(fn) {
     const fresh = (await ctx.cookies().catch(() => [])).filter(isSmoobuCookie);
     if (fresh.length) store.saveCookies(fresh); // ververst (bv. roterende tokens)
     return result;
+  } catch (err) {
+    if (lowMem !== null) throw new Error(`Gestopt: nog maar ${lowMem} MB geheugen vrij. De browser is afgesloten om Home Assistant te beschermen.`);
+    throw err;
   } finally {
+    stopWatch();
     await browser?.close().catch(() => {});
     await stopProc(chrome); // SIGTERM: Chromium sluit netjes af en schrijft het profiel weg
   }
@@ -158,8 +175,10 @@ async function webIndex(page, userId) {
 const textPath = (link) => link.replace(/^\/[a-z]{2}\//, '/en/').replace('/download-pdf/', '/download-text/');
 
 // ---------------------------------------------------------------- status en controle
-function check() {
+function check({ skipMemory = false } = {}) {
   if (busy) return Promise.resolve({ ok: false, message: `Bezig met ${busy === 'login' ? 'inloggen' : 'ophalen'}.` });
+  const short = skipMemory ? null : memory.shortage();
+  if (short) return Promise.resolve({ ok: false, message: short });
   busy = 'check';
   return withPage(async (page) => {
     await openBookings(page);
@@ -178,6 +197,8 @@ const job = { running: false, done: 0, total: 0, message: '', error: null, start
 // ids = lijst boeking-id's (één boeking verversen); zonder ids: alles wat nieuw of recent is.
 function refreshCheckins(ids = null) {
   if (busy) return { started: false, message: busy === 'login' ? 'Er loopt een login; rond die eerst af.' : 'Er loopt al een ophaalronde.' };
+  const short = memory.shortage();
+  if (short) return { started: false, message: short };
   busy = 'refresh';
   Object.assign(job, { running: true, done: 0, total: 0, message: 'Browser starten…', error: null, startedAt: new Date().toISOString(), finishedAt: null });
 
@@ -244,6 +265,8 @@ function refreshCheckins(ids = null) {
 
 // ---------------------------------------------------------------- login in een remote browser (noVNC)
 let login = null; // { procs: {vnc, chrome}, startedAt, finishing }
+let loginNote = ''; // reden als de login door ons werd afgebroken (te weinig geheugen); tonen op de loginpagina
+const LOGIN_MAX_MS = 8 * 60_000; // een vergeten browservenster kost geheugen: na 8 min vanzelf afsluiten
 
 function waitFor(test, ms, step = 150) {
   return (async () => {
@@ -270,19 +293,29 @@ function stopProc(p, signal = 'SIGTERM', timeout = 8000) {
 async function startLogin() {
   if (login) return { started: true };
   if (busy) return { started: false, message: 'Er loopt al een ander proces met de browser.' };
+  const short = memory.shortage();
+  if (short) return { started: false, message: short };
   busy = 'login';
+  loginNote = '';
   const procs = {};
   try {
     await ensureXvfb();
     // x11vnc luistert alleen op 127.0.0.1; de buitenwereld bereikt het enkel via onze websocket-brug (achter ingress).
-    procs.vnc = spawn('x11vnc', ['-display', DISPLAY, '-rfbport', String(VNC_PORT), '-localhost', '-nopw', '-forever', '-shared', '-noxdamage', '-quiet'], { stdio: ['ignore', 'ignore', 'inherit'] });
+    // -wait/-defer/-nap: het scherm minder vaak bekijken en bijna niets doen als er niets verandert (spaart processor).
+    procs.vnc = spawn('x11vnc', ['-display', DISPLAY, '-rfbport', String(VNC_PORT), '-localhost', '-nopw', '-forever', '-shared', '-noxdamage', '-quiet', '-wait', '40', '-defer', '40', '-nap'], { stdio: ['ignore', 'ignore', 'inherit'] });
     if (!await waitFor(() => portOpen(VNC_PORT), 8000)) throw new Error('x11vnc start niet.');
     // Gewone Chromium zonder automatiseringsvlaggen: zo ziet reCAPTCHA geen automatisering.
     procs.chrome = spawnChromium(`${BASE}/en/login`);
     login = { procs, startedAt: new Date().toISOString(), finishing: false };
     procs.chrome.once('exit', () => { if (login && !login.finishing) finishLogin().catch(() => {}); });
-    // vergeten venster: na 15 min vanzelf afsluiten
-    login.timer = setTimeout(() => { if (login && !login.finishing) finishLogin().catch(() => {}); }, 15 * 60_000);
+    // vergeten venster: vanzelf afsluiten
+    login.timer = setTimeout(() => { if (login && !login.finishing) finishLogin().catch(() => {}); }, LOGIN_MAX_MS);
+    // wordt het geheugen kritiek, dan breken we de login af (zonder daarna weer een browser te starten) om Home Assistant te beschermen
+    login.stopWatch = memory.watch((mb) => {
+      console.warn(`[web] nog maar ${mb} MB geheugen vrij: login afgebroken`);
+      loginNote = `Login afgebroken: er was nog maar ${mb} MB geheugen vrij. De browser is afgesloten om Home Assistant te beschermen. Stop apps die je niet gebruikt en probeer het opnieuw.`;
+      teardownLogin('SIGKILL').catch(() => {});
+    });
     return { started: true };
   } catch (err) {
     await Promise.all([stopProc(procs.chrome), stopProc(procs.vnc)]);
@@ -291,12 +324,13 @@ async function startLogin() {
   }
 }
 
-async function teardownLogin() {
+async function teardownLogin(signal = 'SIGTERM') {
   if (login) {
     clearTimeout(login.timer);
+    login.stopWatch?.();
     login.finishing = true;
-    await stopProc(login.procs.chrome);   // SIGTERM: Chromium sluit netjes af
-    await stopProc(login.procs.vnc);
+    await stopProc(login.procs.chrome, signal);   // SIGTERM: Chromium sluit netjes af
+    await stopProc(login.procs.vnc, signal);
   }
   login = null;
   if (busy === 'login') busy = null;
@@ -326,7 +360,7 @@ async function finishLogin() {
   login.finishing = true;
   const info = await captureCookies();
   await teardownLogin();
-  const result = await check();
+  const result = await check({ skipMemory: true }); // de login-browser is net gesloten; de cookies zijn al bewaard
   if (!result.ok) {
     const detail = info ? ` (${info.count} Smoobu-cookies ontvangen)` : ' (cookies uitlezen uit de browser mislukte)';
     result.message = `${result.message}${detail}`;
@@ -345,5 +379,6 @@ module.exports = {
   startLogin, finishLogin, cancelLogin,
   isLoggingIn: () => !!login && !login.finishing,
   isBusy: () => busy,
+  loginNote: () => loginNote,
   // Voor de beheer-UI: kan de browser momenteel gebruikt worden?
 };

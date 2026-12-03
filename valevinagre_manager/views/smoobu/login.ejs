@@ -20,10 +20,11 @@
       <div class="actions-row"><button class="btn" type="submit" <%= busy ? 'disabled' : '' %>>Browser starten</button></div>
     </form>
     <% if (busy) { %><p class="hint">De browser is nu in gebruik (<%= busy === 'refresh' ? 'check-ins ophalen' : 'controle' %>). Probeer het zo opnieuw.</p><% } %>
+    <% if (mem.available !== null) { %><p class="hint">Vrij geheugen op het systeem: <%= mem.available %> MB<%= mem.min ? ` (de browser start pas vanaf ${mem.min} MB)` : '' %>.</p><% } %>
   </section>
 <% } else { %>
   <section class="card panel">
-    <p class="hint">Log hieronder in bij Smoobu. Klik daarna op <em>Ik ben ingelogd</em>. Het venster sluit vanzelf na 15 minuten.</p>
+    <p class="hint">Log hieronder in bij Smoobu. Klik daarna op <em>Ik ben ingelogd</em>. Het venster sluit vanzelf na 8 minuten.</p>
     <div class="vnc-wrap"><div id="vnc" data-base="<%= base %>"></div></div>
     <div class="vnc-tools">
       <input id="vnc-text" type="text" autocomplete="off" aria-label="Tekst typen in de browser" placeholder="Typen lukt niet op je toestel? Typ of plak hier en klik op Versturen.">

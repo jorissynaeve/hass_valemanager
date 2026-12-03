@@ -4,6 +4,7 @@ const router = require('express').Router();
 const store = require('../store');
 const api = require('../smoobuApi');
 const web = require('../web');
+const memory = require('../memory');
 
 const back = (req, res, msg, err = false) => res.redirect(`${req.base}/smoobu?${err ? 'err' : 'msg'}=${encodeURIComponent(msg)}`);
 
@@ -57,7 +58,10 @@ router.get('/status', (req, res) => {
 
 // ---- login in de remote browser
 router.get('/login', (req, res) => {
-  res.render('smoobu/login', { title: 'Inloggen bij Smoobu', loggingIn: web.isLoggingIn(), busy: web.isBusy(), err: String(req.query.err || '') });
+  res.render('smoobu/login', {
+    title: 'Inloggen bij Smoobu', loggingIn: web.isLoggingIn(), busy: web.isBusy(),
+    err: String(req.query.err || '') || web.loginNote(), mem: memory.status(),
+  });
 });
 
 router.post('/login/start', async (req, res) => {
