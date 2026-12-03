@@ -31,7 +31,7 @@
     <input type="hidden" name="id" value="<%= id %>"><input type="hidden" name="back" value="<%= back %>"><input type="hidden" name="r" value="<%= tok %>"><% if (locals.noqueue) { %><input type="hidden" name="noqueue" value="1"><% } %>
     <% m.fields.forEach((f, i) => { %>
       <label class="field-line"><span><%= f.guest === 0 ? 'Hoofdgast' : 'Gast ' + (f.guest + 1) %> · <%= f.label %></span>
-        <input name="v:<%= f.guest %>:<%= f.key %>" placeholder="<%= f.key === 'date of birth' ? 'dd.mm.jjjj' : '' %>" autocomplete="off"></label>
+        <input name="v:<%= f.guest %>:<%= f.key %>" value="<%= f.value || '' %>" placeholder="<%= f.key === 'date of birth' ? 'dd.mm.jjjj' : '' %>" autocomplete="off"></label>
     <% }) %>
     <button class="btn small" type="submit">Opslaan en opnieuw proberen</button>
     <span class="hint">Vul in wat je weet; leeg gelaten velden blijven zoals ze zijn. Smoobu zelf blijft ongewijzigd.</span>
@@ -46,6 +46,8 @@
   <a class="btn-contour small" href="<%= url('/bookings/' + bid + '/guests') %>">Gegevens bekijken</a>
 <% } else if (kind === 'date') { %>
   <a class="btn-contour small" href="<%= url('/bookings/' + bid + '/guests') %>">Gegevens bekijken</a>
+<% } else if (kind === 'config') { %>
+  <a class="btn-contour small" href="<%= url('/siba/config') %>">SIBA-verbinding controleren</a>
 <% } else if (kind === 'sent' || kind === 'skipped') { %>
   <form class="inline-form" method="post" action="<%= url('/bookings/' + bid + '/sent') %>">
     <input type="hidden" name="back" value="<%= back %>"><button class="btn-contour small" type="submit" name="action" value="clear">Weer openzetten</button>

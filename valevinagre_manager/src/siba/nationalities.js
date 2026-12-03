@@ -92,10 +92,16 @@ const DOC_TYPES = {
   OTHER: 'O', ANDERE: 'O', OVERIGE: 'O', 'DRIVING LICENCE': 'O', 'DRIVING LICENSE': 'O', 'DRIVERS LICENSE': 'O', RIJBEWIJS: 'O',
 };
 
+const SIBA_DOC_CODES = ['P', 'B', 'O'];
+
 function docType(value) {
   const v = norm(value);
-  const code = custom('doctype')[v] || DOC_TYPES[v];
-  if (!code) throw new Problem(`Documenttype “${String(value || '').trim()}” is nog niet bekend voor SIBA (P = paspoort, B = identiteitskaart, O = ander document)`, 'doctype', String(value || '').trim());
+  const mine = custom('doctype')[v];
+  const shown = String(value || '').trim();
+  // Een eigen vertaling met een andere code dan P/B/O (bv. uit een eerdere versie) wordt door SIBA afgewezen met fout 15
+  if (mine && !SIBA_DOC_CODES.includes(mine)) throw new Problem(`Documenttype “${shown}”: je eigen vertaling naar “${mine}” is geen geldige SIBA-code (alleen P, B of O)`, 'doctype', shown);
+  const code = mine || DOC_TYPES[v];
+  if (!code) throw new Problem(`Documenttype “${shown}” is nog niet bekend voor SIBA (P = paspoort, B = identiteitskaart, O = ander document)`, 'doctype', shown);
   return code;
 }
 
@@ -109,7 +115,7 @@ function addAlias(type, value, code) {
   if (type === 'country' && c === 'DEU') c = 'D'; // Duitsland heet bij SIBA 'D'
   if (!key) throw new Error('Geen waarde');
   if (type === 'country' && !CODES.has(c)) throw new Error(`“${c}” staat niet in de landenlijst van SIBA. Gebruik de ICAO-landcode, bv. NLD, BEL, FRA (Duitsland is D).`);
-  if (type === 'doctype' && !['P', 'B', 'O'].includes(c)) throw new Error('SIBA kent alleen P (paspoort), B (identiteitskaart) en O (ander document)');
+  if (type === 'doctype' && !SIBA_DOC_CODES.includes(c)) throw new Error('SIBA kent alleen P (paspoort), B (identiteitskaart) en O (ander document)');
   const settings = store.settings();
   const aliases = { country: {}, doctype: {}, ...(settings.sibaAliases || {}) };
   aliases[type] = { ...aliases[type], [key]: c };

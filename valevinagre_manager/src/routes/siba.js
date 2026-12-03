@@ -67,9 +67,14 @@ router.get('/', (req, res) => {
 
 router.get('/queue', (req, res) => {
   const rows = queue.list();
-  const grouped = queue.group(rows.filter((r) => !r.conversion.ok).map((r) => ({
+  // Dezelfde fout bij meerdere boekingen (ook als SIBA ze afwees): eenmalig op te lossen
+  const items = rows.filter((r) => !r.conversion.ok).map((r) => ({
     id: r.id, name: r.booking?.guestName || `Boeking ${r.id}`, kind: r.conversion.problem?.kind, value: r.conversion.problem?.value, message: r.conversion.error,
-  })));
+  }));
+  for (const r of rows) {
+    for (const p of r.sibaProblems || []) items.push({ id: r.id, name: r.booking?.guestName || `Boeking ${r.id}`, kind: p.kind, value: p.value, message: p.text, rejected: true });
+  }
+  const grouped = queue.group(items);
   res.render('siba/queue', {
     title: 'SIBA · Wachtrij', tab: 'queue', rows, groups: grouped.groups,
     okCount: rows.filter((r) => r.conversion.ok).length,
@@ -100,7 +105,7 @@ function mergeResult(prev, id, next, notice, bad = false) {
 const cleanId = (v) => (/^[0-9]+$/.test(String(v || '')) ? String(v) : '');
 
 // De boeking opnieuw proberen na een oplossing (staat hij al in de wachtrij, dan is er niets te doen)
-const retry = (id) => (queue.has(id) ? EMPTY() : queue.add([id]));
+const retry = (id) => { queue.reopen(id); return queue.has(id) ? EMPTY() : queue.add([id]); };
 
 // Foutmelding bij het opslaan: de eerdere melding blijft ongewijzigd staan
 const errorResult = (token, notice) => ({ ...(flash.get(token) || EMPTY()), notice, bad: true });
@@ -137,6 +142,7 @@ router.post('/alias', (req, res) => {
   const value = String(req.body.value || '');
   // boekingen die al in de wachtrij staan en dezelfde fout hadden, zijn nu ook opgelost
   const inQueue = queue.list().filter((r) => !r.conversion.ok && r.conversion.problem?.kind === type && queue.sameValue(r.conversion.problem.value, value)).length;
+  const rejected = queue.rejectedWith(type, value); // door SIBA afgewezen om deze waarde
   try {
     builderNames.addAlias(type, value, String(req.body.code || ''));
   } catch (e) {
@@ -145,12 +151,13 @@ router.post('/alias', (req, res) => {
   const prev = flash.get(token) || EMPTY();
   if (req.body.noqueue) return res.redirect(withResult(req, back, { ...prev, notice: 'Vertaling opgeslagen.' }));
 
+  for (const rid of rejected) queue.reopen(rid);
   const ids = new Set(id ? [id] : []);
   for (const f of prev.failed) if (f.kind === type && queue.sameValue(f.value, value)) ids.add(f.id);
 
   let result = prev;
   for (const one of ids) result = mergeResult(result, one, retry(one));
-  const total = ids.size + inQueue;
+  const total = ids.size + inQueue + rejected.filter((r) => !ids.has(r)).length;
   result.notice = `Vertaling opgeslagen${total ? `; geldt voor ${total} ${total === 1 ? 'boeking' : 'boekingen'}` : ''}.`;
   result.bad = false;
   return res.redirect(withResult(req, back, result));
@@ -191,7 +198,12 @@ router.post('/override', (req, res) => {
     }
   }
   if (!todo.length) return res.redirect(withResult(req, back, errorResult(token, 'Vul eerst een waarde in.')));
-  for (const [guest, key, value] of todo) overrides.set(id, guest, key, value);
+  // Ingevulde formulieren bevatten ook ongewijzigde velden: alleen wat echt verschilt wordt een correctie
+  const current = bookings.find(id)?.checkinRecord;
+  const now = (guest, key) => (guest === -1 ? current?.[key] : current?.guests?.[guest]?.find(([k]) => k.toLowerCase() === key)?.[1]) || '';
+  const changed = todo.filter(([guest, key, value]) => String(now(guest, key)).trim() !== value);
+  if (!changed.length) return res.redirect(withResult(req, back, errorResult(token, 'Er is niets gewijzigd: pas een waarde aan.')));
+  for (const [guest, key, value] of changed) overrides.set(id, guest, key, value);
   if (req.body.noqueue) return res.redirect(withResult(req, back, { ...(flash.get(token) || EMPTY()), notice: 'Aanpassing opgeslagen.' }));
   return res.redirect(withResult(req, back, mergeResult(flash.get(token) || EMPTY(), id, retry(id), 'Aanpassing opgeslagen; boeking opnieuw geprobeerd.')));
 });

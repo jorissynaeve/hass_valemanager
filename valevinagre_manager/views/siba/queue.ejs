@@ -105,6 +105,25 @@
         <% } else if (r.entry && r.entry.message) { %>
           <p class="hint"><%= r.entry.message %></p>
         <% } %>
+        <% if (st === 'rejected' && r.sibaProblems.length) { %>
+          <div class="errors" role="alert">
+            <strong>Wat SIBA afwees en hoe je het oplost</strong>
+            <ul class="result-list problems">
+              <% r.sibaProblems.forEach(p => { %>
+                <li>
+                  <span class="badge bad">Fout <%= p.code %></span> <%= p.text %>
+                  <% if (['country', 'doctype'].includes(p.kind)) { %>
+                    <span class="hint">“<%= p.value || '(leeg)' %>” — zie “Dezelfde fout bij meerdere boekingen” hierboven.</span>
+                  <% } else if (p.kind === 'future') { %>
+                    <span class="hint">Wacht tot de aankomstdag voordat je doorstuurt.</span>
+                  <% } else { %>
+                    <%- include('../partials/queue-fix', { kind: p.kind, value: p.value, id: r.id, back: '/siba/queue', meta: p.meta }) %>
+                  <% } %>
+                </li>
+              <% }) %>
+            </ul>
+          </div>
+        <% } %>
         <% if (!r.conversion.ok) { %>
           <div class="errors" role="alert"><p><%= r.conversion.error %></p>
             <% if (!['country', 'doctype'].includes(r.conversion.problem.kind)) { %><%- include('../partials/queue-fix', { kind: r.conversion.problem.kind, value: r.conversion.problem.value, id: r.id, back: '/siba/queue', meta: r.conversion.problem.meta }) %><% } else { %><p class="hint">Zie hierboven voor de oplossing.</p><% } %>

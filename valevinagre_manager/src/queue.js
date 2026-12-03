@@ -9,6 +9,7 @@
 const store = require('./store');
 const bookings = require('./bookings');
 const { convert } = require('./siba/builder');
+const { interpret } = require('./siba/errors');
 
 const has = (id) => !!store.queue()[String(id)];
 const count = () => Object.keys(store.queue()).length;
@@ -53,6 +54,17 @@ function patch(id, fields) {
   store.saveQueue(q);
 }
 
+// Na een oplossing: een afgewezen of niet-verstuurde boeking weer klaarzetten (de melding van SIBA is dan achterhaald)
+function reopen(id) {
+  const e = store.queue()[String(id)];
+  if (e && ['rejected', 'failed'].includes(e.status)) patch(id, { status: undefined, message: '', errors: undefined });
+}
+
+// Afgewezen boekingen waarvan een SIBA-fout (kind country/doctype) over deze waarde ging -> ids
+function rejectedWith(kind, value) {
+  return list().filter((r) => (r.sibaProblems || []).some((p) => p.kind === kind && sameValueFn(p.value, value))).map((r) => r.id);
+}
+
 function remove(id) {
   const q = { ...store.queue() };
   if (!q[String(id)]) return;
@@ -68,8 +80,10 @@ function list() {
   const rows = [];
   for (const id of Object.keys(q)) {
     const b = bookings.find(id);
-    if (!b) { rows.push({ id, queuedAt: q[id].at, entry: q[id], booking: null, conversion: { ok: false, error: 'Boeking staat niet meer in de opgehaalde Smoobu-boekingen', warnings: [], xml: '', problem: { kind: 'notfound', value: '' } } }); continue; }
-    rows.push({ id, queuedAt: q[id].at, entry: q[id], booking: b, conversion: convert(b, b.checkinRecord) });
+    if (!b) { rows.push({ id, queuedAt: q[id].at, entry: q[id], booking: null, conversion: { ok: false, error: 'Boeking staat niet meer in de opgehaalde Smoobu-boekingen', warnings: [], xml: '', problem: { kind: 'notfound', value: '' } }, sibaProblems: [] }); continue; }
+    // Door SIBA afgewezen: de foutcodes herkennen, met een oplossing waar dat kan
+    const sibaProblems = q[id].status === 'rejected' ? interpret(q[id].errors, b.checkinRecord) : [];
+    rows.push({ id, queuedAt: q[id].at, entry: q[id], booking: b, conversion: convert(b, b.checkinRecord), sibaProblems });
   }
   return rows.sort((a, b) => (a.booking?.arrival || '').localeCompare(b.booking?.arrival || ''));
 }
@@ -77,7 +91,7 @@ function list() {
 // Dezelfde fout bij meerdere boekingen die je in één keer kunt oplossen: een onbekend land/nationaliteit of
 // documenttype (de vertaling geldt voor alle boekingen). items: [{ id, name, kind, value, message }]
 const GROUPABLE = new Set(['country', 'doctype']);
-const sameValue = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+const sameValueFn = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 
 function group(items) {
   const groups = [];
@@ -91,4 +105,6 @@ function group(items) {
   return { groups, rest };
 }
 
-module.exports = { has, count, problem, add, remove, patch, clear, list, group, sameValue, GROUPABLE };
+const sameValue = sameValueFn;
+
+module.exports = { has, count, problem, add, remove, patch, reopen, rejectedWith, clear, list, group, sameValue, GROUPABLE };
