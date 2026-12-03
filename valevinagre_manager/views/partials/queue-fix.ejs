@@ -22,9 +22,9 @@
   <form class="fix-form" method="post" action="<%= url('/siba/override') %>">
     <input type="hidden" name="id" value="<%= id %>"><input type="hidden" name="back" value="<%= back %>"><input type="hidden" name="r" value="<%= tok %>"><% if (locals.noqueue) { %><input type="hidden" name="noqueue" value="1"><% } %>
     <label for="o-<%= uid %>"><%= m.label || 'Datum' %> aanpassen</label>
-    <input id="o-<%= uid %>" name="v:<%= m.guest %>:<%= m.key %>" required value="<%= m.suggestion || value %>" placeholder="dd.mm.jjjj" autocomplete="off" class="date-input">
+    <input id="o-<%= uid %>" name="v:<%= m.guest %>:<%= m.key %>" required value="<%= m.suggestion || '' %>" placeholder="dd.mm.jjjj" autocomplete="off" class="date-input">
     <button class="btn small" type="submit">Opslaan en opnieuw proberen</button>
-    <span class="hint"><%= m.suggestion ? 'Voorstel op basis van “' + value + '”: controleer of dit klopt. ' : '' %>Smoobu zelf blijft ongewijzigd; de aanpassing geldt alleen in deze add-on.</span>
+    <span class="hint"><%= m.suggestion ? 'Voorstel op basis van “' + value + '”: controleer of dit klopt. ' : 'Geen voorstel mogelijk voor “' + value + '”: typ de datum als dd.mm.jjjj. ' %>Smoobu zelf blijft ongewijzigd; de aanpassing geldt alleen in deze add-on.</span>
   </form>
 <% } else if (kind === 'missing' && m.fields && m.fields.length) { %>
   <form class="fix-form fix-fields" method="post" action="<%= url('/siba/override') %>">

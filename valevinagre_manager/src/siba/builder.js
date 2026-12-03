@@ -17,6 +17,7 @@ const realDate = (y, m, d) => {
 };
 
 // Een veelvoorkomende vergissing herkennen en als voorstel teruggeven (dd.mm.jjjj), of '' als er niets te raden valt:
+//   '11/28/1983' -> '28.11.1983' (maand/dag verwisseld)
 //   '180996' -> '18.09.1996'   '18091996' -> '18.09.1996'   '18.09.96' -> '18.09.1996'   '19960918' -> '18.09.1996'
 function suggestDate(text, birth = true) {
   const t = String(text || '').trim();
@@ -26,6 +27,10 @@ function suggestDate(text, birth = true) {
   if ((x = /^(\d{2})(\d{2})(\d{4})$/.exec(t))) candidates.push([x[1], x[2], x[3]]);
   if ((x = /^((?:19|20)\d{2})(\d{2})(\d{2})$/.exec(t))) candidates.push([x[3], x[2], x[1]]);
   if ((x = /^(\d{1,2})[.\-/ ](\d{1,2})[.\-/ ](\d{2})$/.exec(t))) candidates.push([x[1], x[2], x[3]]);
+  // Amerikaanse schrijfwijze (maand/dag/jaar): dag en maand verwisselen
+  if ((x = /^(\d{1,2})[.\-/ ](\d{1,2})[.\-/ ](\d{4}|\d{2})$/.exec(t))) candidates.push([x[2], x[1], x[3]]);
+  // jaar eerst: 1983/11/28 of 1983.11.28
+  if ((x = /^((?:19|20)\d{2})[.\-/ ](\d{1,2})[.\-/ ](\d{1,2})$/.exec(t))) candidates.push([x[3], x[2], x[1]]);
   for (const [d, m, yRaw] of candidates) {
     let y = yRaw;
     if (y.length === 2) {
