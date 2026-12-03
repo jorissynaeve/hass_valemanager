@@ -4,7 +4,7 @@
 // de check-in-gegevens (SIBA) van de gasten.
 //
 // Smoobu's login heeft reCAPTCHA/bot-detectie. Daarom loggen we niet zelf in: de gebruiker logt in een gewone,
-// niet-geautomatiseerde Chromium in (zichtbaar in de add-on via noVNC). Daarna hergebruiken we hetzelfde profiel headless.
+// niet-geautomatiseerde Chromium in (zichtbaar in de add-on via noVNC). Daarna sturen we diezelfde (gewone) Chromium met hetzelfde profiel aan voor het ophalen.
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -40,18 +40,41 @@ function clearProfileLocks() {
 // ---------------------------------------------------------------- één gebruiker van de browser tegelijk
 let busy = null; // 'login' | 'refresh' | 'check' | null
 
-const isSmoobuCookie = (c) => /(^|.)smoobu.com$/.test(String(c.domain || '').replace(/^./, ''));
+const isSmoobuCookie = (c) => /(^|\.)smoobu\.com$/.test(String(c.domain || '').replace(/^\./, ''));
 
-// ---------------------------------------------------------------- headless sessie
-async function withPage(fn) {
+// ---------------------------------------------------------------- virtueel scherm (Xvfb)
+// Eén Xvfb voor zowel de zichtbare login als het ophalen. Geen headless-modus: Smoobu (Cloudflare) wijst
+// 'HeadlessChrome' / navigator.webdriver af, ook met geldige cookies. Een gewone Chromium op Xvfb is niet te onderscheiden
+// van de browser waarin je inlogde.
+let xvfb = null;
+
+async function ensureXvfb() {
+  if (xvfb && xvfb.exitCode === null && !xvfb.signalCode) return;
+  fs.rmSync('/tmp/.X11-unix/X99', { force: true });
+  fs.rmSync('/tmp/.X99-lock', { force: true });
+  xvfb = spawn('Xvfb', [DISPLAY, '-screen', '0', `${SCREEN.width}x${SCREEN.height}x24`, '-nolisten', 'tcp'], { stdio: ['ignore', 'ignore', 'ignore'] });
+  if (!await waitFor(() => fs.existsSync('/tmp/.X11-unix/X99'), 8000)) throw new Error('Xvfb start niet.');
+}
+
+// Gewone Chromium met het bewaarde profiel. De debugpoort (alleen 127.0.0.1) dient om de browser aan te sturen
+// (ophalen) of om aan het eind van de login de cookies uit te lezen; er staan geen automatiseringsvlaggen aan.
+function spawnChromium(url) {
   clearProfileLocks();
-  const ctx = await chromium.launchPersistentContext(store.PROFILE_DIR, {
-    executablePath: CHROMIUM,
-    headless: true,
-    args: CHROMIUM_ARGS,
-    viewport: SCREEN,
-  });
+  return spawn(CHROMIUM, [
+    ...CHROMIUM_ARGS, `--user-data-dir=${store.PROFILE_DIR}`, `--window-size=${SCREEN.width},${SCREEN.height}`,
+    '--window-position=0,0', '--start-maximized', '--lang=en', '--test-type', `--remote-debugging-port=${CDP_PORT}`, url,
+  ], { env: { ...process.env, DISPLAY }, stdio: ['ignore', 'ignore', 'ignore'] });
+}
+
+// ---------------------------------------------------------------- sessie voor ophalen/controleren
+async function withPage(fn) {
+  await ensureXvfb();
+  const chrome = spawnChromium('about:blank');
+  let browser;
   try {
+    if (!await waitFor(() => portOpen(CDP_PORT), 20_000)) throw new Error('Chromium start niet.');
+    browser = await chromium.connectOverCDP(`http://127.0.0.1:${CDP_PORT}`, { timeout: 15_000 });
+    const ctx = browser.contexts()[0];
     // Sessiecookies (zonder vervaldatum) bewaart Chromium niet in het profiel; daarom houden we zelf een kopie bij.
     const saved = store.cookies();
     if (saved.length) await ctx.addCookies(saved).catch((err) => console.warn('[web] cookies injecteren mislukt:', err.message));
@@ -61,17 +84,23 @@ async function withPage(fn) {
     if (fresh.length) store.saveCookies(fresh); // ververst (bv. roterende tokens)
     return result;
   } finally {
-    await ctx.close().catch(() => {});
+    await browser?.close().catch(() => {});
+    await stopProc(chrome); // SIGTERM: Chromium sluit netjes af en schrijft het profiel weg
   }
 }
 
 async function openBookings(page) {
+  const expired = () => {
+    console.warn(`[web] sessie niet geldig: eindigde op ${page.url()}`);
+    return new SessionExpired('Smoobu-sessie verlopen: log opnieuw in.');
+  };
   await page.goto(`${BASE}/en/booking`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
-  if (page.url().includes('/login')) throw new SessionExpired('Smoobu-sessie verlopen: log opnieuw in.');
+  if (page.url().includes('/login')) throw expired();
   try {
     await page.waitForSelector('#gtmLayer', { state: 'attached', timeout: 30_000 });
   } catch (err) {
-    if (page.url().includes('/login')) throw new SessionExpired('Smoobu-sessie verlopen: log opnieuw in.');
+    if (page.url().includes('/login')) throw expired();
+    console.warn(`[web] geen #gtmLayer op ${page.url()}`);
     throw err;
   }
   return page.getAttribute('#gtmLayer', 'data-user');
@@ -211,7 +240,7 @@ function refreshCheckins(ids = null) {
 }
 
 // ---------------------------------------------------------------- login in een remote browser (noVNC)
-let login = null; // { procs: {xvfb, vnc, chrome}, startedAt, finishing }
+let login = null; // { procs: {vnc, chrome}, startedAt, finishing }
 
 function waitFor(test, ms, step = 150) {
   return (async () => {
@@ -239,29 +268,22 @@ async function startLogin() {
   if (login) return { started: true };
   if (busy) return { started: false, message: 'Er loopt al een ander proces met de browser.' };
   busy = 'login';
+  const procs = {};
   try {
-    clearProfileLocks();
-    const env = { ...process.env, DISPLAY };
-    const stdio = ['ignore', 'ignore', 'inherit'];
-    const xvfb = spawn('Xvfb', [DISPLAY, '-screen', '0', `${SCREEN.width}x${SCREEN.height}x24`, '-nolisten', 'tcp'], { stdio });
-    if (!await waitFor(() => fs.existsSync('/tmp/.X11-unix/X99'), 8000)) throw new Error('Xvfb start niet.');
+    await ensureXvfb();
     // x11vnc luistert alleen op 127.0.0.1; de buitenwereld bereikt het enkel via onze websocket-brug (achter ingress).
-    const vnc = spawn('x11vnc', ['-display', DISPLAY, '-rfbport', String(VNC_PORT), '-localhost', '-nopw', '-forever', '-shared', '-noxdamage', '-quiet'], { stdio });
+    procs.vnc = spawn('x11vnc', ['-display', DISPLAY, '-rfbport', String(VNC_PORT), '-localhost', '-nopw', '-forever', '-shared', '-noxdamage', '-quiet'], { stdio: ['ignore', 'ignore', 'inherit'] });
     if (!await waitFor(() => portOpen(VNC_PORT), 8000)) throw new Error('x11vnc start niet.');
-    // Gewone Chromium, zonder Playwright en zonder automatiseringsvlaggen: zo ziet reCAPTCHA geen automatisering.
-    // De debugpoort gebruiken we pas bij 'Ik ben ingelogd' om de cookies uit te lezen.
-    const chrome = spawn(CHROMIUM, [
-      ...CHROMIUM_ARGS, `--user-data-dir=${store.PROFILE_DIR}`, `--window-size=${SCREEN.width},${SCREEN.height}`,
-      '--window-position=0,0', '--start-maximized', '--lang=en', '--test-type',
-      `--remote-debugging-port=${CDP_PORT}`, `${BASE}/en/login`,
-    ], { env, stdio: ['ignore', 'ignore', 'ignore'] });
-    login = { procs: { xvfb, vnc, chrome }, startedAt: new Date().toISOString(), finishing: false };
-    chrome.once('exit', () => { if (login && !login.finishing) finishLogin().catch(() => {}); });
+    // Gewone Chromium zonder automatiseringsvlaggen: zo ziet reCAPTCHA geen automatisering.
+    procs.chrome = spawnChromium(`${BASE}/en/login`);
+    login = { procs, startedAt: new Date().toISOString(), finishing: false };
+    procs.chrome.once('exit', () => { if (login && !login.finishing) finishLogin().catch(() => {}); });
     // vergeten venster: na 15 min vanzelf afsluiten
     login.timer = setTimeout(() => { if (login && !login.finishing) finishLogin().catch(() => {}); }, 15 * 60_000);
     return { started: true };
   } catch (err) {
-    await teardownLogin();
+    await Promise.all([stopProc(procs.chrome), stopProc(procs.vnc)]);
+    busy = null;
     return { started: false, message: err.message };
   }
 }
@@ -270,15 +292,13 @@ async function teardownLogin() {
   if (login) {
     clearTimeout(login.timer);
     login.finishing = true;
-    await stopProc(login.procs.chrome);   // SIGTERM: Chromium schrijft zijn cookies weg
+    await stopProc(login.procs.chrome);   // SIGTERM: Chromium sluit netjes af
     await stopProc(login.procs.vnc);
-    await stopProc(login.procs.xvfb);
   }
   login = null;
   if (busy === 'login') busy = null;
 }
 
-// Browser afsluiten (cookies bewaren) en controleren of de sessie werkt.
 async function captureCookies() {
   let browser;
   try {
