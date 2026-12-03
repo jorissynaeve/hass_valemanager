@@ -89,17 +89,20 @@ async function withPage(fn) {
   }
 }
 
+// Let op: alleen het pad bekijken. 'https://login.smoobu.com/...' bevat ook '/login' (in de hostnaam).
+const onLoginPage = (url) => { try { return /(^|[/])login([/]|$)/.test(new URL(url).pathname); } catch { return false; } };
+
 async function openBookings(page) {
   const expired = () => {
     console.warn(`[web] sessie niet geldig: eindigde op ${page.url()}`);
     return new SessionExpired('Smoobu-sessie verlopen: log opnieuw in.');
   };
   await page.goto(`${BASE}/en/booking`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
-  if (page.url().includes('/login')) throw expired();
+  if (onLoginPage(page.url())) throw expired();
   try {
     await page.waitForSelector('#gtmLayer', { state: 'attached', timeout: 30_000 });
   } catch (err) {
-    if (page.url().includes('/login')) throw expired();
+    if (onLoginPage(page.url())) throw expired();
     console.warn(`[web] geen #gtmLayer op ${page.url()}`);
     throw err;
   }
