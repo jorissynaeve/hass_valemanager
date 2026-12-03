@@ -56,6 +56,24 @@
   </section>
 <% }) %>
 
+<% if (conversion) { %>
+  <section class="card panel">
+    <div class="checkin-head">
+      <h2>SIBA-bestand</h2>
+      <% if (conversion.ok) { %><span class="badge ok">Omzetting gelukt</span><% } else { %><span class="badge bad">Niet te converteren</span><% } %>
+    </div>
+    <% if (!conversion.ok) { %>
+      <p class="hint"><%= conversion.error %></p>
+    <% } else { %>
+      <% conversion.warnings.forEach(w => { %><p class="hint warn-text">⚠ <%= w %></p><% }) %>
+      <details class="queue-xml">
+        <summary>XML bekijken</summary>
+        <pre class="raw"><%= conversion.xml %></pre>
+      </details>
+    <% } %>
+  </section>
+<% } %>
+
 <% if (record && record.raw) { %>
   <details class="card panel">
     <summary>Ruwe tekst uit Smoobu</summary>

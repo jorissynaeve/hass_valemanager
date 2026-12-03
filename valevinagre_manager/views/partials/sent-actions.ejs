@@ -1,4 +1,5 @@
 <%# locals: b (boeking), back (relatief pad om naar terug te keren), compact (optioneel: korte knoppen voor in lijsten) %>
+<span class="actions-group">
 <form class="inline-form" method="post" action="<%= url('/bookings/' + encodeURIComponent(b.id) + '/sent') %>">
   <input type="hidden" name="back" value="<%= back %>">
   <% if (!b.siba) { %>
@@ -8,3 +9,18 @@
     <button class="btn-contour small" type="submit" name="action" value="clear">Weer openzetten</button>
   <% } %>
 </form>
+<% if (!b.siba) { %>
+  <% if (b.queued) { %>
+    <form class="inline-form" method="post" action="<%= url('/siba/queue/' + encodeURIComponent(b.id) + '/remove') %>">
+      <input type="hidden" name="back" value="<%= back %>">
+      <button class="btn-contour small" type="submit" title="Deze boeking staat in de SIBA-wachtrij">Uit wachtrij</button>
+    </form>
+  <% } else if (b.checkin.state === 'ok') { %>
+    <form class="inline-form" method="post" action="<%= url('/siba/queue/add') %>">
+      <input type="hidden" name="back" value="<%= back %>">
+      <input type="hidden" name="ids" value="<%= b.id %>">
+      <button class="btn small queue-btn" type="submit" title="Klaarzetten om samen met andere boekingen door te sturen">In wachtrij</button>
+    </form>
+  <% } %>
+<% } %>
+</span>

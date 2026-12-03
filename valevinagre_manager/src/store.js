@@ -52,6 +52,10 @@ module.exports = {
   sent: () => load('sent', {}),
   saveSent: (v) => save('sent', v),
 
+  // { [bookingId]: { at } }: boekingen die klaarstaan om naar SIBA door te sturen
+  queue: () => load('queue', {}),
+  saveQueue: (v) => save('queue', v),
+
   // Smoobu-cookies uit de login (inclusief sessiecookies): geheim, net als de instellingen
   cookies: () => load('cookies', []),
   saveCookies: (v) => save('cookies', v),

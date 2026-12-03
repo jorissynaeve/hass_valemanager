@@ -1,10 +1,13 @@
 <%- include('../partials/header') %>
 <%- include('_head') %>
-<% const MAX = 15; %>
+<% const MAX = ready ? 100 : 15; %>
+<% if (msg) { %><div class="flash" role="status"><%= msg %></div><% } %>
+<% if (err) { %><div class="errors" role="alert"><p><%= err %></p></div><% } %>
 
 <nav class="tiles dash-tiles" aria-label="Samenvatting">
   <a class="card tile <%= open.length ? 'attention' : '' %>" href="<%= url('/siba#open') %>"><span>Nog door te sturen</span><b><%= open.length %></b></a>
   <a class="card tile" href="<%= url('/siba?ready=1#open') %>"><span>Daarvan check-in compleet</span><b><%= openReady %></b></a>
+  <a class="card tile" href="<%= url('/siba/queue') %>"><span>In wachtrij</span><b><%= queued %></b></a>
   <a class="card tile" href="<%= url('/bookings?scope=all&siba=sent') %>"><span>Doorgestuurd</span><b><%= sentCount %></b></a>
   <a class="card tile" href="<%= url('/bookings?scope=all&siba=skipped') %>"><span>Overgeslagen</span><b><%= skippedCount %></b></a>
 </nav>
@@ -20,16 +23,26 @@
     <h2>Nog door te sturen</h2>
     <p class="hint">Aankomst tot en met vandaag, nog geen markering.<% if (sibaFrom) { %> Geteld vanaf <%= fmtDate(sibaFrom) %>.<% } %></p>
     <% if (ready) { %><p class="hint"><span class="badge ok">Alleen check-in compleet</span> <a href="<%= url('/siba#open') %>">Toon alle <%= open.length %></a></p><% } %>
+    <% const selectable = shown.slice(0, MAX).filter(b => b.checkin.state === 'ok' && !b.queued); %>
+    <% if (selectable.length) { %>
+      <form id="queueform" class="queue-bar" method="post" action="<%= url('/siba/queue/add') %>">
+        <input type="hidden" name="back" value="<%= ready ? '/siba?ready=1' : '/siba' %>">
+        <label class="check"><input type="checkbox" id="pickall"> Alles selecteren</label>
+        <button class="btn small queue-btn" type="submit">Geselecteerde in wachtrij zetten</button>
+        <span class="hint">Alleen boekingen met een compleet check-in kunnen in de wachtrij.</span>
+      </form>
+    <% } %>
     <% if (!shown.length) { %>
       <p class="dash-empty"><%= ready ? 'Geen boekingen met een compleet check-in die nog open staan.' : 'Alles is doorgestuurd.' %></p>
     <% } else { %>
       <ul class="dash-list">
         <% shown.slice(0, MAX).forEach(b => { %>
           <li>
+            <% if (b.checkin.state === 'ok' && !b.queued) { %><input class="pick" type="checkbox" name="ids" value="<%= b.id %>" form="queueform" aria-label="Selecteer <%= b.guestName || b.id %>"><% } else { %><span class="pick-gap" aria-hidden="true"></span><% } %>
             <span class="dash-day"><%= fmtDate(b.arrival) %></span>
             <div class="dash-grow">
               <a class="dash-title" href="<%= url('/bookings/' + encodeURIComponent(b.id) + '/guests') %>"><%= b.guestName || 'Onbekende gast' %></a>
-              <span class="sub"><%= b.apartment %> · <%- include('../partials/checkin-badge', { c: b.checkin }) %></span>
+              <span class="sub"><%= b.apartment %> · <%- include('../partials/checkin-badge', { c: b.checkin }) %><% if (b.queued) { %> <span class="badge queue">In wachtrij</span><% } %></span>
             </div>
             <%- include('../partials/sent-actions', { b, back: ready ? '/siba?ready=1' : '/siba', compact: true }) %>
           </li>
@@ -62,4 +75,13 @@
     <% } %>
   </section>
 </div>
+<script>
+  (function () {
+    var all = document.getElementById('pickall');
+    if (!all) return;
+    all.addEventListener('change', function () {
+      document.querySelectorAll('input.pick').forEach(function (c) { c.checked = all.checked; });
+    });
+  })();
+</script>
 <%- include('../partials/footer') %>

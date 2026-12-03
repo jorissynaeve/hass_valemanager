@@ -9,6 +9,9 @@ const store = require('../store');
 const dates = require('../dates');
 const bookings = require('../bookings');
 const sent = require('../sent');
+const queue = require('../queue');
+const { backTarget } = require('../back');
+const { convert } = require('../siba/builder');
 
 const backTo = (req, res, page, msg, err = false) => res.redirect(`${req.base}/siba/${page}?${err ? 'err' : 'msg'}=${encodeURIComponent(msg)}`);
 
@@ -43,10 +46,56 @@ router.get('/', (req, res) => {
     title: 'SIBA', tab: 'overview', today, sibaFrom,
     open, shown, ready, openReady: open.filter((b) => b.checkin.state === 'ok').length,
     sentCount: sentIds.length,
+    queued: queue.count(),
+    msg: String(req.query.msg || ''), err: String(req.query.err || ''),
     skippedCount: Object.values(marks).filter((s) => s.state === 'skipped').length,
     unmatched: sentIds.filter((id) => !known.has(id)).length,
     months,
   });
+});
+
+// ---- Wachtrij: boekingen met een compleet check-in klaarzetten om in één keer door te sturen ----
+
+router.get('/queue', (req, res) => {
+  const rows = queue.list();
+  res.render('siba/queue', {
+    title: 'SIBA · Wachtrij', tab: 'queue', rows,
+    okCount: rows.filter((r) => r.conversion.ok).length,
+    msg: String(req.query.msg || ''), err: String(req.query.err || ''),
+  });
+});
+
+// Meerdere boekingen tegelijk (selectie in de lijst) of één boeking (knop)
+router.post('/queue/add', (req, res) => {
+  const ids = [].concat(req.body.ids || []).map(String).filter((id) => /^[0-9]+$/.test(id));
+  const back = backTarget(req.body.back, '/siba');
+  const sep = back.includes('?') ? '&' : '?';
+  if (!ids.length) return res.redirect(`${req.base}${back}${sep}err=${encodeURIComponent('Selecteer eerst een of meer boekingen.')}`);
+  const r = queue.add(ids);
+  const parts = [];
+  if (r.added) parts.push(`${r.added} ${r.added === 1 ? 'boeking' : 'boekingen'} in de wachtrij gezet.`);
+  if (r.skipped.length) parts.push(`Niet toegevoegd: ${r.skipped.map((s) => `${s.name} (${s.why})`).join('; ')}.`);
+  const key = r.skipped.length && !r.added ? 'err' : 'msg';
+  return res.redirect(`${req.base}${back}${sep}${key}=${encodeURIComponent(parts.join(' ') || 'Stond al in de wachtrij.')}`);
+});
+
+router.post('/queue/clear', (req, res) => {
+  queue.clear();
+  res.redirect(`${req.base}/siba/queue?msg=${encodeURIComponent('Wachtrij geleegd.')}`);
+});
+
+router.post('/queue/:id/remove', (req, res) => {
+  queue.remove(req.params.id);
+  res.redirect(req.base + backTarget(req.body.back, '/siba/queue'));
+});
+
+// Het SIBA-bestand van één boeking bekijken (alleen tonen, niets versturen)
+router.get('/queue/xml/:id', (req, res, next) => {
+  const b = bookings.find(req.params.id);
+  if (!b) return next();
+  const c = convert(b, b.checkinRecord);
+  if (!c.ok) return res.status(422).type('text/plain').send(`Niet te converteren: ${c.error}`);
+  return res.type('application/xml').send(c.xml);
 });
 
 router.get('/config', (req, res) => {

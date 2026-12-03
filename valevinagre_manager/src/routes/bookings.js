@@ -7,6 +7,8 @@ const store = require('../store');
 const web = require('../web');
 const { describeGuest } = require('../checkin');
 const sent = require('../sent');
+const { backTarget } = require('../back');
+const { convert } = require('../siba/builder');
 
 const SCOPES = { upcoming: 'Komend', past: 'Afgelopen', all: 'Alles' };
 
@@ -52,8 +54,9 @@ function detail(view, tab) {
     res.render(view, {
       title: booking.guestName || `Boeking ${booking.id}`, booking, tab, record,
       guests: (record?.guests || []).map(describeGuest),
+      conversion: tab === 'guests' && record?.guests?.length ? convert(booking, record) : null,
       job: web.job, webState: store.web(), loggingIn: web.isLoggingIn(),
-      msg: String(req.query.msg || ''),
+      msg: String(req.query.msg || ''), err: String(req.query.err || ''),
     });
   };
 }
@@ -77,9 +80,7 @@ router.post('/:id/sent', (req, res, next) => {
   if (!['sent', 'skipped', 'clear'].includes(action)) return res.status(400).send('Ongeldige actie.');
   sent.mark(booking.id, action);
   // Terug naar de pagina waar je vandaan kwam (alleen eigen, relatieve paden)
-  const back = String(req.body.back || '');
-  const target = /^[/][A-Za-z0-9_/?=&%.-]*$/.test(back) && !back.startsWith('//') ? back : `/bookings/${encodeURIComponent(booking.id)}`;
-  return res.redirect(req.base + target);
+  return res.redirect(req.base + backTarget(req.body.back, `/bookings/${encodeURIComponent(booking.id)}`));
 });
 
 module.exports = router;

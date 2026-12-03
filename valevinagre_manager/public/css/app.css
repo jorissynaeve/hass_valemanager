@@ -566,7 +566,7 @@ td.ua { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; }
 /* =====================================================================
    Overzicht (landingspagina)
    ===================================================================== */
-.dash-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: clamp(1rem, 3vw, 1.75rem); }
+.dash-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); margin-bottom: clamp(1rem, 3vw, 1.75rem); }
 .dash-tiles .tile { text-decoration: none; color: var(--ink); }
 .dash-tiles .tile:hover { border-color: var(--accent); }
 .dash-tiles .tile.attention { border-color: var(--highlight); box-shadow: inset 0 3px 0 var(--highlight), var(--shadow); }
@@ -662,3 +662,25 @@ table.mini td { border-top: 1px solid var(--line); }
   .table-card td.actions .btn-contour { padding-inline: .7rem; }
 }
 @media (min-width: 721px) and (max-width: 900px) { .hide-sm { display: none; } }
+
+/* ---------- SIBA-wachtrij ---------- */
+.badge.queue { background: #2a5a8a1a; color: #25507b; }
+.tabs .badge.queue { margin-left: .3rem; padding: .05rem .5rem; font-size: .75rem; }
+.actions-group { display: inline-flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.dash-list li > .actions-group { flex: none; flex-wrap: nowrap; }
+.queue-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; margin: .25rem 0 1rem; }
+.queue-bar .hint { margin: 0; }
+label.check { display: inline-flex; align-items: center; gap: .4rem; font-weight: 600; cursor: pointer; }
+input.pick, #pickall { width: 1.15rem; height: 1.15rem; accent-color: var(--accent); flex: none; }
+.pick-gap { display: inline-block; width: 1.15rem; flex: none; }
+.queue-list { display: grid; gap: .9rem; }
+.queue-title { margin: 0; font-family: var(--font-serif); font-size: 1.35rem; }
+.queue-title a { color: var(--ink); text-decoration: none; }
+.queue-title a:hover { color: var(--accent); }
+.queue-xml summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+.warn-text { color: #8a6200; }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+@media (max-width: 720px) {
+  .dash-list li > .actions-group { flex: 1 1 100%; flex-wrap: wrap; }
+}
+.badge { white-space: nowrap; }

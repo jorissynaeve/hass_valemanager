@@ -10,12 +10,14 @@ const sent = require('./sent');
 function all() {
   const cache = store.bookingCache();
   const checkins = store.checkins();
+  const queue = store.queue();
   return cache.bookings.map((b) => ({
     ...b,
     nights: Math.max(0, dates.diffDays(b.arrival, b.departure)),
     guests: (b.adults || 0) + (b.children || 0),
     checkin: summarize(checkins[b.id]),
     siba: sent.get(b.id), // null = nog niet doorgestuurd
+    queued: queue[b.id] || null, // staat in de SIBA-wachtrij
   }));
 }
 

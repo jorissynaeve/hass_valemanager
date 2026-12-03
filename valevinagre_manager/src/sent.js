@@ -18,6 +18,14 @@ function mark(id, state, source = 'handmatig') {
   else if (STATES.has(state)) all[String(id)] = { state, at: new Date().toISOString(), source };
   else throw new Error(`Onbekende status: ${state}`);
   store.saveSent(all);
+  if (state !== 'clear') dequeue([id]); // doorgestuurd of overgeslagen: hoort niet meer in de wachtrij
+}
+
+function dequeue(ids) {
+  const q = { ...store.queue() };
+  let changed = false;
+  for (const id of ids) if (q[String(id)]) { delete q[String(id)]; changed = true; }
+  if (changed) store.saveQueue(q);
 }
 
 // Nieuwe id's als 'sent' toevoegen; bestaande markeringen (ook handmatige 'skipped') blijven staan.
@@ -30,7 +38,7 @@ function addSent(ids, source) {
     all[id] = { state: 'sent', at: null, source }; // tijdstip van het doorsturen is bij een import niet bekend
     added += 1;
   }
-  if (added) store.saveSent(all);
+  if (added) { store.saveSent(all); dequeue(ids); }
   return added;
 }
 

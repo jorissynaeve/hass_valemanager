@@ -1,0 +1,68 @@
+<%- include('../partials/header') %>
+<%- include('_head') %>
+<% if (msg) { %><div class="flash" role="status"><%= msg %></div><% } %>
+<% if (err) { %><div class="errors" role="alert"><p><%= err %></p></div><% } %>
+
+<section class="card panel">
+  <div class="checkin-head">
+    <div>
+      <h2>Wachtrij</h2>
+      <p class="hint">
+        Boekingen met een compleet check-in, klaargezet om in één keer naar SIBA te sturen.
+        Hieronder zie je per boeking of de omzetting naar het SIBA-bestand lukt.
+      </p>
+    </div>
+    <div class="actions-row">
+      <button class="btn" type="button" disabled title="Het doorsturen zelf komt in de volgende stap">Alles doorsturen<% if (rows.length) { %> (<%= okCount %>)<% } %></button>
+      <% if (rows.length) { %>
+        <form method="post" action="<%= url('/siba/queue/clear') %>" class="inline-form"><button class="btn-contour" type="submit">Wachtrij legen</button></form>
+      <% } %>
+    </div>
+  </div>
+  <p class="hint">Doorsturen is nog niet beschikbaar: de wachtrij wordt nu alleen klaargezet en gecontroleerd. Er wordt niets naar SIBA verstuurd.</p>
+</section>
+
+<% if (!rows.length) { %>
+  <div class="empty">
+    <h2>De wachtrij is leeg</h2>
+    <p>Kies bij <a href="<%= url('/siba?ready=1#open') %>">Nog door te sturen</a> de boekingen met een compleet check-in en zet ze in de wachtrij.</p>
+  </div>
+<% } else { %>
+  <% if (okCount < rows.length) { %>
+    <div class="errors" role="alert"><p><%= rows.length - okCount %> van de <%= rows.length %> boekingen kunnen niet naar het SIBA-formaat omgezet worden. Los dat op of haal ze uit de wachtrij; anders zouden ze bij het doorsturen niet meegaan.</p></div>
+  <% } %>
+  <div class="queue-list">
+    <% rows.forEach(r => { const b = r.booking; %>
+      <section class="card panel queue-item">
+        <div class="checkin-head">
+          <div>
+            <h3 class="queue-title">
+              <% if (b) { %><a href="<%= url('/bookings/' + encodeURIComponent(b.id) + '/guests') %>"><%= b.guestName || 'Onbekende gast' %></a><% } else { %>Boeking <%= r.id %><% } %>
+            </h3>
+            <p class="hint">
+              <% if (b) { %><%= b.apartment %> · <%= fmtDate(b.arrival) %> → <%= fmtDate(b.departure) %> · <%= r.conversion.guestCount || b.checkin.guests %> <%= (r.conversion.guestCount || b.checkin.guests) === 1 ? 'gast' : 'gasten' %> · <% } %>
+              klaargezet <%= fmtAgo(r.queuedAt) %>
+            </p>
+          </div>
+          <div class="actions-row">
+            <% if (r.conversion.ok) { %><span class="badge ok">Klaar om door te sturen</span><% } else { %><span class="badge bad">Niet te converteren</span><% } %>
+            <form method="post" action="<%= url('/siba/queue/' + encodeURIComponent(r.id) + '/remove') %>" class="inline-form">
+              <input type="hidden" name="back" value="/siba/queue">
+              <button class="btn-contour small" type="submit">Uit wachtrij</button>
+            </form>
+          </div>
+        </div>
+        <% if (!r.conversion.ok) { %><div class="errors" role="alert"><p><%= r.conversion.error %></p></div><% } %>
+        <% r.conversion.warnings.forEach(w => { %><p class="hint warn-text">⚠ <%= w %></p><% }) %>
+        <% if (r.conversion.ok) { %>
+          <details class="queue-xml">
+            <summary>SIBA-bestand bekijken</summary>
+            <pre class="raw"><%= r.conversion.xml %></pre>
+            <p class="hint"><a href="<%= url('/siba/queue/xml/' + encodeURIComponent(r.id)) %>" target="_blank" rel="noopener">Open als XML</a></p>
+          </details>
+        <% } %>
+      </section>
+    <% }) %>
+  </div>
+<% } %>
+<%- include('../partials/footer') %>
