@@ -24,6 +24,7 @@ router.get('/', (req, res) => {
   const list = bookings.all();
   const open = bookings.toSend(list, today);
   const ready = req.query.ready === '1';
+  const all = req.query.all === '1';
   const shown = ready ? open.filter((b) => b.checkin.state === 'ok') : open;
   const marks = store.sent();
 
@@ -47,7 +48,7 @@ router.get('/', (req, res) => {
 
   res.render('siba/index', {
     title: 'SIBA', tab: 'overview', today, sibaFrom,
-    open, shown, ready, openReady: open.filter((b) => b.checkin.state === 'ok').length,
+    open, shown, ready, all, queueable: open.filter((b) => b.checkin.state === 'ok' && !b.queued).length, openReady: open.filter((b) => b.checkin.state === 'ok').length,
     sentCount: sentIds.length,
     queued: queue.count(),
     msg: String(req.query.msg || ''), err: String(req.query.err || ''),
@@ -100,6 +101,14 @@ router.post('/queue/add', (req, res) => {
   const ids = [].concat(req.body.ids || []).map(String).filter((id) => /^[0-9]+$/.test(id));
   const back = backTarget(req.body.back, '/siba');
   if (!ids.length) return res.redirect(withResult(req, back, { ...EMPTY(), notice: 'Selecteer eerst een of meer boekingen.', bad: true }));
+  return res.redirect(withResult(req, back, queue.add(ids)));
+});
+
+// Alle boekingen die nog door te sturen zijn, een compleet check-in hebben en nog niet in de wachtrij staan
+router.post('/queue/add-all', (req, res) => {
+  const back = backTarget(req.body.back, '/siba');
+  const ids = bookings.toSend(bookings.all(), dates.today()).filter((b) => b.checkin.state === 'ok' && !b.queued).map((b) => b.id);
+  if (!ids.length) return res.redirect(withResult(req, back, { ...EMPTY(), notice: 'Er zijn geen boekingen met een compleet check-in die nog niet in de wachtrij staan.' }));
   return res.redirect(withResult(req, back, queue.add(ids)));
 });
 

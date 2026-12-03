@@ -1,6 +1,6 @@
 <%- include('../partials/header') %>
 <%- include('_head') %>
-<% const MAX = ready ? 100 : 15; %>
+<% const MAX = all ? Infinity : (ready ? 100 : 15); const self = '/siba' + (ready ? '?ready=1' : '') + (all ? (ready ? '&' : '?') + 'all=1' : ''); const more = '/siba?' + (ready ? 'ready=1&' : '') + 'all=1#open'; %>
 <%- include('../partials/queue-result') %>
 <% if (msg) { %><div class="flash" role="status"><%= msg %></div><% } %>
 <% if (err) { %><div class="errors" role="alert"><p><%= err %></p></div><% } %>
@@ -25,11 +25,12 @@
     <p class="hint">Aankomst tot en met vandaag, nog geen markering.<% if (sibaFrom) { %> Geteld vanaf <%= fmtDate(sibaFrom) %>.<% } %></p>
     <% if (ready) { %><p class="hint"><span class="badge ok">Alleen check-in compleet</span> <a href="<%= url('/siba#open') %>">Toon alle <%= open.length %></a></p><% } %>
     <% const selectable = shown.slice(0, MAX).filter(b => b.checkin.state === 'ok' && !b.queued); %>
-    <% if (selectable.length) { %>
+    <% if (selectable.length || queueable) { %>
       <form id="queueform" class="queue-bar" method="post" action="<%= url('/siba/queue/add') %>">
-        <input type="hidden" name="back" value="<%= ready ? '/siba?ready=1' : '/siba' %>">
+        <input type="hidden" name="back" value="<%= self %>">
         <label class="check"><input type="checkbox" id="pickall"> Alles selecteren</label>
         <button class="btn small queue-btn" type="submit">Geselecteerde in wachtrij zetten</button>
+        <% if (queueable > selectable.length) { %><button class="btn-contour small" type="submit" formaction="<%= url('/siba/queue/add-all') %>" formnovalidate>Alle <%= queueable %> met compleet check-in in wachtrij zetten</button><% } %>
         <span class="hint">Alleen boekingen met een compleet check-in kunnen in de wachtrij.</span>
       </form>
     <% } %>
@@ -45,11 +46,11 @@
               <a class="dash-title" href="<%= url('/bookings/' + encodeURIComponent(b.id) + '/guests') %>"><%= b.guestName || 'Onbekende gast' %></a>
               <span class="sub"><%= b.apartment %> · <%- include('../partials/checkin-badge', { c: b.checkin }) %><% if (b.queued) { %> <span class="badge queue">In wachtrij</span><% } %></span>
             </div>
-            <%- include('../partials/sent-actions', { b, back: ready ? '/siba?ready=1' : '/siba', compact: true }) %>
+            <%- include('../partials/sent-actions', { b, back: self, compact: true }) %>
           </li>
         <% }) %>
       </ul>
-      <% if (shown.length > MAX) { %><p class="dash-note">En nog <%= shown.length - MAX %> meer. <a href="<%= url('/bookings?scope=all&siba=open') %>">Alles bekijken</a></p><% } %>
+      <% if (shown.length > MAX) { %><p class="dash-note">En nog <%= shown.length - MAX %> meer. <a href="<%= url(more) %>">Alles tonen</a> om ze te selecteren</p><% } %>
     <% } %>
   </section>
 
