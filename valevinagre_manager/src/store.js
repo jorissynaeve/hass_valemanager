@@ -21,7 +21,7 @@ function load(name, fallback) {
 }
 
 // Bestanden die NIET uit Smoobu terug te halen zijn: bij elke wijziging bewaren we de vorige versie als .bak.json.
-const IRREPLACEABLE = new Set(['sent', 'settings']);
+const IRREPLACEABLE = new Set(['sent', 'settings', 'overrides']);
 
 function save(name, value) {
   memory.set(name, value);
@@ -55,6 +55,10 @@ module.exports = {
   // { [bookingId]: { at } }: boekingen die klaarstaan om naar SIBA door te sturen
   queue: () => load('queue', {}),
   saveQueue: (v) => save('queue', v),
+
+  // { [bookingId]: { arrival?, departure?, guests: { [index]: { [veld]: waarde } } } }: eigen correcties op check-ingegevens
+  overrides: () => load('overrides', {}),
+  saveOverrides: (v) => save('overrides', v),
 
   // Smoobu-cookies uit de login (inclusief sessiecookies): geheim, net als de instellingen
   cookies: () => load('cookies', []),

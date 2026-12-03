@@ -11,7 +11,8 @@ const bookings = require('../bookings');
 const sent = require('../sent');
 const queue = require('../queue');
 const { backTarget } = require('../back');
-const { convert } = require('../siba/builder');
+const { convert, sibaDate, suggestDate } = require('../siba/builder');
+const overrides = require('../overrides');
 const builderNames = require('../siba/nationalities');
 const flash = require('../flash');
 
@@ -69,29 +70,95 @@ router.get('/queue', (req, res) => {
 
 // Meerdere boekingen tegelijk (selectie in de lijst) of één boeking (knop). Het resultaat wordt onthouden en na de
 // redirect getoond: wat gelukt is en per mislukte boeking de reden en een oplossing.
+const EMPTY = () => ({ added: [], already: [], failed: [] });
+
 const withResult = (req, back, result) => {
   const sep = back.includes('?') ? '&' : '?';
   return `${req.base}${back}${sep}r=${flash.put({ ...result, back })}`;
 };
 
+// Na een oplossing voor één boeking: de eerdere melding blijft staan, alleen die ene boeking wordt bijgewerkt
+// (uit de rode lijst naar de groene als het nu lukt, of met het nieuwe probleem als er nog iets is).
+function mergeResult(prevToken, id, next, notice, bad = false) {
+  const prev = flash.get(prevToken) || EMPTY();
+  const had = prev.failed.some((f) => f.id === id);
+  const failed = had ? prev.failed.flatMap((f) => (f.id === id ? next.failed : [f])) : [...prev.failed, ...next.failed];
+  return { added: [...prev.added, ...next.added], already: [...prev.already, ...next.already], failed, notice, bad };
+}
+
+const cleanId = (v) => (/^[0-9]+$/.test(String(v || '')) ? String(v) : '');
+
+// De boeking opnieuw proberen na een oplossing (staat hij al in de wachtrij, dan is er niets te doen)
+const retry = (id) => (queue.has(id) ? EMPTY() : queue.add([id]));
+
+// Foutmelding bij het opslaan: de eerdere melding blijft ongewijzigd staan
+const errorResult = (token, notice) => ({ ...(flash.get(token) || EMPTY()), notice, bad: true });
+
 router.post('/queue/add', (req, res) => {
   const ids = [].concat(req.body.ids || []).map(String).filter((id) => /^[0-9]+$/.test(id));
   const back = backTarget(req.body.back, '/siba');
-  if (!ids.length) return res.redirect(withResult(req, back, { added: [], already: [], failed: [], notice: 'Selecteer eerst een of meer boekingen.' }));
+  if (!ids.length) return res.redirect(withResult(req, back, { ...EMPTY(), notice: 'Selecteer eerst een of meer boekingen.', bad: true }));
   return res.redirect(withResult(req, back, queue.add(ids)));
 });
 
 // Oplossing voor een onbekend land/nationaliteit of documenttype: eigen vertaling opslaan en de boeking opnieuw proberen.
 router.post('/alias', (req, res) => {
   const back = backTarget(req.body.back, '/siba/queue');
-  const id = /^[0-9]+$/.test(String(req.body.id || '')) ? String(req.body.id) : '';
+  const id = cleanId(req.body.id);
+  const token = String(req.body.r || '');
   try {
     builderNames.addAlias(String(req.body.type || ''), String(req.body.value || ''), String(req.body.code || ''));
   } catch (e) {
-    return res.redirect(withResult(req, back, { added: [], already: [], failed: [], notice: e.message, bad: true }));
+    return res.redirect(withResult(req, back, errorResult(token, e.message)));
   }
-  if (!id) return res.redirect(withResult(req, back, { added: [], already: [], failed: [], notice: 'Vertaling opgeslagen.' }));
-  return res.redirect(withResult(req, back, { ...queue.add([id]), notice: 'Vertaling opgeslagen; boeking opnieuw geprobeerd.' }));
+  if (req.body.noqueue) return res.redirect(withResult(req, back, { ...(flash.get(token) || EMPTY()), notice: 'Vertaling opgeslagen.' }));
+  return res.redirect(withResult(req, back, mergeResult(token, id, id ? retry(id) : EMPTY(), 'Vertaling opgeslagen; boeking opnieuw geprobeerd.')));
+});
+
+// Oplossing voor een ongeldige of ontbrekende waarde: een eigen correctie opslaan (Smoobu blijft ongewijzigd) en de
+// boeking opnieuw proberen. Velden komen binnen als  v:<gast>:<veld>  (gast -1 = aankomst/vertrek).
+const FIELD_KEYS = new Set(['first name', 'last name', 'nationality', 'date of birth', 'document type', 'document number', 'country', 'city', 'arrival', 'departure']);
+const DATE_KEYS = new Set(['date of birth', 'arrival', 'departure']);
+
+// Datum zoals de gebruiker hem typt (of een herkenbare vergissing zoals 180996) -> SIBA-datum, of null
+function parseDate(value, key) {
+  const attempt = (text) => { try { return sibaDate(text, key, { key }); } catch { return null; } };
+  return attempt(value) || attempt(suggestDate(value, key === 'date of birth'));
+}
+
+router.post('/override', (req, res) => {
+  const back = backTarget(req.body.back, '/siba/queue');
+  const id = cleanId(req.body.id);
+  const token = String(req.body.r || '');
+  if (!id) return res.redirect(withResult(req, back, errorResult(token, 'Boeking niet gevonden.')));
+
+  const todo = [];
+  for (const [name, raw] of Object.entries(req.body)) {
+    const m = /^v:(-?\d+):(.+)$/.exec(name);
+    if (!m) continue;
+    const key = m[2].toLowerCase();
+    const value = String(raw || '').trim();
+    if (!value) continue; // leeg laten = niet aanpassen
+    if (!FIELD_KEYS.has(key)) continue;
+    if (DATE_KEYS.has(key)) {
+      const stamp = parseDate(value, key);
+      if (!stamp) return res.redirect(withResult(req, back, errorResult(token, `“${value}” is geen geldige datum. Gebruik dd.mm.jjjj.`)));
+      const [y, mo, d] = stamp.slice(0, 10).split('-');
+      todo.push([Number(m[1]), key, `${d}.${mo}.${y}`]);
+    } else {
+      todo.push([Number(m[1]), key, value]);
+    }
+  }
+  if (!todo.length) return res.redirect(withResult(req, back, errorResult(token, 'Vul eerst een waarde in.')));
+  for (const [guest, key, value] of todo) overrides.set(id, guest, key, value);
+  if (req.body.noqueue) return res.redirect(withResult(req, back, { ...(flash.get(token) || EMPTY()), notice: 'Aanpassing opgeslagen.' }));
+  return res.redirect(withResult(req, back, mergeResult(token, id, retry(id), 'Aanpassing opgeslagen; boeking opnieuw geprobeerd.')));
+});
+
+router.post('/override/reset', (req, res) => {
+  const id = cleanId(req.body.id);
+  if (id) overrides.reset(id);
+  res.redirect(req.base + backTarget(req.body.back, '/siba/queue'));
 });
 
 router.post('/alias/delete', (req, res) => {

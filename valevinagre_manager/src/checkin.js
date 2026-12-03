@@ -42,10 +42,10 @@ const missingSiba = (guest) => SIBA_FIELDS.filter(([k]) => !field(guest, k)).map
 
 // Gast voor weergave: eerst de SIBA-velden, daarna de rest.
 function describeGuest(guest) {
-  const siba = SIBA_FIELDS.map(([k, label]) => ({ label, value: field(guest, k) }));
+  const siba = SIBA_FIELDS.map(([k, label]) => ({ key: k, label, value: field(guest, k) }));
   const other = guest
     .filter(([k]) => !SIBA_KEYS.has(k.toLowerCase()))
-    .map(([k, v]) => ({ label: EXTRA_LABELS[k.toLowerCase()] || k, value: v }));
+    .map(([k, v]) => ({ key: k.toLowerCase(), label: EXTRA_LABELS[k.toLowerCase()] || k, value: v }));
   return { siba, other, missing: missingSiba(guest), name: [field(guest, 'first name'), field(guest, 'last name')].filter(Boolean).join(' ') };
 }
 

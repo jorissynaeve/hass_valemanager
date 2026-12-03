@@ -11,14 +11,46 @@ const { SIBA_FIELDS } = require('../checkin');
 const escapeXml = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const pad = (n) => String(n).padStart(2, '0');
 
+const realDate = (y, m, d) => {
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+};
+
+// Een veelvoorkomende vergissing herkennen en als voorstel teruggeven (dd.mm.jjjj), of '' als er niets te raden valt:
+//   '180996' -> '18.09.1996'   '18091996' -> '18.09.1996'   '18.09.96' -> '18.09.1996'   '19960918' -> '18.09.1996'
+function suggestDate(text, birth = true) {
+  const t = String(text || '').trim();
+  const candidates = [];
+  let x;
+  if ((x = /^(\d{2})(\d{2})(\d{2})$/.exec(t))) candidates.push([x[1], x[2], x[3]]);
+  if ((x = /^(\d{2})(\d{2})(\d{4})$/.exec(t))) candidates.push([x[1], x[2], x[3]]);
+  if ((x = /^((?:19|20)\d{2})(\d{2})(\d{2})$/.exec(t))) candidates.push([x[3], x[2], x[1]]);
+  if ((x = /^(\d{1,2})[.\-/ ](\d{1,2})[.\-/ ](\d{2})$/.exec(t))) candidates.push([x[1], x[2], x[3]]);
+  for (const [d, m, yRaw] of candidates) {
+    let y = yRaw;
+    if (y.length === 2) {
+      const yy = Number(y);
+      y = String(birth && yy > new Date().getFullYear() % 100 ? 1900 + yy : 2000 + yy);
+    }
+    if (realDate(Number(y), Number(m), Number(d))) return `${pad(d)}.${pad(m)}.${y}`;
+  }
+  return '';
+}
+
 // '12.12.2026', '12-12-2026', '12/12/2026' of '2026-12-12' -> '2026-12-12T00:00:00'
-function sibaDate(s, label) {
+// meta = { guest, key } zodat een fout weet welk veld te corrigeren is.
+function sibaDate(s, label, meta = {}) {
   const text = String(s || '').trim();
-  let m = /^(\d{1,2})[.\-/](\d{1,2})[.\-/](\d{4})/.exec(text);
-  if (m) return `${m[3]}-${pad(m[2])}-${pad(m[1])}T00:00:00`;
-  m = /^(\d{4})-(\d{2})-(\d{2})/.exec(text);
-  if (m) return `${m[1]}-${m[2]}-${m[3]}T00:00:00`;
-  throw new Problem(`${label}: ongeldige datum “${text}”`, 'date', text);
+  const birth = meta.key === 'date of birth';
+  const fail = (why) => new Problem(`${label}: ${why} “${text}”`, 'date', text, { ...meta, label, suggestion: suggestDate(text, birth) });
+  let y; let m; let d;
+  let x = /^(\d{1,2})[.\-/](\d{1,2})[.\-/](\d{4})/.exec(text);
+  if (x) { [, d, m, y] = x; }
+  else if ((x = /^(\d{4})-(\d{2})-(\d{2})/.exec(text))) { [, y, m, d] = x; }
+  else throw fail('ongeldige datum');
+  if (!realDate(Number(y), Number(m), Number(d))) throw fail('deze datum bestaat niet');
+  if (birth && (Number(y) < 1900 || `${y}-${pad(m)}-${pad(d)}` > localStamp().slice(0, 10))) throw fail('onwaarschijnlijke geboortedatum');
+  return `${y}-${pad(m)}-${pad(d)}T00:00:00`;
 }
 
 const isoDay = (sibaStamp) => sibaStamp.slice(0, 10);
@@ -36,28 +68,36 @@ function build(booking, record) {
   if (!guests.length) throw new Problem('Check-in nog niet ingevuld (geen gasten)', 'missing');
 
   const warnings = [];
-  const arrival = sibaDate(record.arrival || booking.arrival, 'Aankomst');
-  const departure = sibaDate(record.departure || booking.departure, 'Vertrek');
+  const arrival = sibaDate(record.arrival || booking.arrival, 'Aankomst', { guest: -1, key: 'arrival' });
+  const departure = sibaDate(record.departure || booking.departure, 'Vertrek', { guest: -1, key: 'departure' });
   if (booking.arrival && isoDay(arrival) !== booking.arrival) warnings.push(`Aankomst in het check-in-formulier (${isoDay(arrival)}) wijkt af van de boeking (${booking.arrival})`);
   if (booking.departure && isoDay(departure) !== booking.departure) warnings.push(`Vertrek in het check-in-formulier (${isoDay(departure)}) wijkt af van de boeking (${booking.departure})`);
-  if (isoDay(departure) < isoDay(arrival)) throw new Problem('Vertrek ligt vóór aankomst', 'date');
+  if (isoDay(departure) < isoDay(arrival)) throw new Problem('Vertrek ligt vóór aankomst', 'date', '', { guest: -1, key: 'departure', label: 'Vertrek' });
+
+  // Ontbrekende SIBA-velden van alle gasten in één keer melden, zodat je ze samen kunt aanvullen
+  const gaps = [];
+  guests.forEach((g, i) => {
+    const fields = SIBA_FIELDS.filter(([k]) => !get(g, k)).map(([k, label]) => ({ guest: i, key: k, label }));
+    if (fields.length) gaps.push({ who: i === 0 ? 'Hoofdgast' : `Gast ${i + 1}`, fields });
+  });
+  if (gaps.length) {
+    throw new Problem(gaps.map((x) => `${x.who}: ontbreekt ${x.fields.map((f) => f.label).join(', ')}`).join('; '), 'missing', '', { fields: gaps.flatMap((x) => x.fields) });
+  }
 
   const rows = guests.map((g, i) => {
     const who = i === 0 ? 'Hoofdgast' : `Gast ${i + 1}`;
-    const missing = SIBA_FIELDS.filter(([k]) => !get(g, k)).map(([, label]) => label);
-    if (missing.length) throw new Problem(`${who}: ontbreekt ${missing.join(', ')}`, 'missing');
     try {
       // Zoals in de plugin: het enige 'Country'-veld geldt voor documentland en residentie.
       const country = toIso3(get(g, 'country'), 'Land');
       return {
         last: get(g, 'last name'), first: get(g, 'first name'),
         nationality: toIso3(get(g, 'nationality'), 'Nationaliteit'),
-        birth: sibaDate(get(g, 'date of birth'), 'Geboortedatum'),
+        birth: sibaDate(get(g, 'date of birth'), 'Geboortedatum', { guest: i, key: 'date of birth' }),
         docNumber: get(g, 'document number'), docType: docType(get(g, 'document type')),
         country, city: get(g, 'city'),
       };
     } catch (e) {
-      throw e instanceof Problem ? e.prefixed(who) : e;
+      throw e instanceof Problem ? e.prefixed(who, i) : e;
     }
   });
 
@@ -95,9 +135,9 @@ function convert(booking, record) {
   try {
     return { ok: true, error: '', ...build(booking, record) };
   } catch (err) {
-    if (err instanceof Problem) return { ok: false, xml: '', warnings: [], guestCount: 0, error: err.message, problem: { kind: err.kind, value: err.value } };
+    if (err instanceof Problem) return { ok: false, xml: '', warnings: [], guestCount: 0, error: err.message, problem: { kind: err.kind, value: err.value, meta: err.meta } };
     throw err;
   }
 }
 
-module.exports = { build, convert, sibaDate };
+module.exports = { build, convert, sibaDate, suggestDate };

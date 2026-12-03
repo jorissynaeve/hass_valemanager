@@ -16,12 +16,13 @@ const count = () => Object.keys(store.queue()).length;
 // Mag deze boeking in de wachtrij? -> null of { kind, message, value }
 // kind: notfound | sent | skipped | incomplete | missing | date | country | doctype  (bepaalt welke oplossing we tonen)
 function problem(b) {
-  if (!b) return { kind: 'notfound', message: 'Boeking niet gevonden', value: '' };
-  if (b.siba?.state === 'sent') return { kind: 'sent', message: 'Is al als doorgestuurd gemarkeerd', value: '' };
-  if (b.siba?.state === 'skipped') return { kind: 'skipped', message: 'Is als overgeslagen gemarkeerd', value: '' };
-  if (b.checkin.state !== 'ok') return { kind: 'incomplete', message: 'Het check-in is nog niet compleet', value: '' };
+  if (!b) return { kind: 'notfound', message: 'Boeking niet gevonden', value: '', meta: {} };
+  if (b.siba?.state === 'sent') return { kind: 'sent', message: 'Is al als doorgestuurd gemarkeerd', value: '', meta: {} };
+  if (b.siba?.state === 'skipped') return { kind: 'skipped', message: 'Is als overgeslagen gemarkeerd', value: '', meta: {} };
+  // Gedeeltelijk ingevuld: de conversie zegt precies wat ontbreekt, zodat je dat kunt aanvullen
+  if (!['ok', 'partial'].includes(b.checkin.state)) return { kind: 'incomplete', message: 'Het check-in is nog niet (of niet via Smoobu) ingevuld', value: '', meta: {} };
   const c = convert(b, b.checkinRecord);
-  return c.ok ? null : { kind: c.problem.kind, message: c.error, value: c.problem.value };
+  return c.ok ? null : { kind: c.problem.kind, message: c.error, value: c.problem.value, meta: c.problem.meta || {} };
 }
 
 // ids -> { added: [{ id, name }], failed: [{ id, name, kind, message, value }] }

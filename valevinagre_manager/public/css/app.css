@@ -700,3 +700,9 @@ input.pick, #pickall { width: 1.15rem; height: 1.15rem; accent-color: var(--acce
 .fix-form .hint { margin: 0; flex-basis: 100%; }
 .code-input { width: 6rem; min-height: 2.5rem; padding: .3rem .7rem; text-transform: uppercase; border: 1px solid var(--line); border-radius: var(--radius); font: inherit; background: #fff; }
 .errors .btn-contour { background: #fff; }
+.date-input { width: 10rem; min-height: 2.5rem; padding: .3rem .7rem; border: 1px solid var(--line); border-radius: var(--radius); font: inherit; background: #fff; }
+.fix-fields { display: grid; gap: .5rem .8rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); width: 100%; align-items: end; }
+.fix-fields .field-line { display: grid; gap: .25rem; font-weight: 600; font-size: .9rem; }
+.fix-fields .field-line input { min-height: 2.5rem; padding: .3rem .7rem; border: 1px solid var(--line); border-radius: var(--radius); font: inherit; background: #fff; }
+.fix-fields .hint, .fix-fields button { grid-column: 1 / -1; justify-self: start; }
+.edited { display: inline-block; margin-left: .4rem; font-size: .75rem; font-weight: 700; color: #25507b; background: #2a5a8a1a; border-radius: 999px; padding: .05rem .5rem; }

@@ -6,6 +6,7 @@ const store = require('./store');
 const dates = require('./dates');
 const { summarize } = require('./checkin');
 const sent = require('./sent');
+const overrides = require('./overrides');
 
 function all() {
   const cache = store.bookingCache();
@@ -15,7 +16,7 @@ function all() {
     ...b,
     nights: Math.max(0, dates.diffDays(b.arrival, b.departure)),
     guests: (b.adults || 0) + (b.children || 0),
-    checkin: summarize(checkins[b.id]),
+    checkin: summarize(overrides.apply(b.id, checkins[b.id])),
     siba: sent.get(b.id), // null = nog niet doorgestuurd
     queued: queue[b.id] || null, // staat in de SIBA-wachtrij
   }));
@@ -32,7 +33,7 @@ function toSend(list, today) {
 
 function find(id) {
   const b = all().find((x) => x.id === String(id));
-  return b ? { ...b, checkinRecord: store.checkins()[b.id] || null } : null;
+  return b ? { ...b, checkinRecord: overrides.apply(b.id, store.checkins()[b.id]) || null } : null;
 }
 
 const apartments = () => store.bookingCache().apartments;

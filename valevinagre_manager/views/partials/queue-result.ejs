@@ -20,7 +20,7 @@
         <% qr.failed.forEach(f => { %>
           <li>
             <div><a href="<%= url('/bookings/' + encodeURIComponent(f.id) + '/guests') %>"><%= f.name %></a><span class="why"><%= f.message %></span></div>
-            <%- include('queue-fix', { kind: f.kind, value: f.value, id: f.id, back: qr.back }) %>
+            <%- include('queue-fix', { kind: f.kind, value: f.value, id: f.id, back: qr.back, meta: f.meta, token: locals.queueToken }) %>
           </li>
         <% }) %>
       </ul>

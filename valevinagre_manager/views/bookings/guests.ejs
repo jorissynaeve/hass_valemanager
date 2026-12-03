@@ -34,6 +34,16 @@
   </div>
 <% } %>
 
+<% const edits = (record && record.edits) || []; %>
+<% if (edits.length) { %>
+  <div class="checkin-head">
+    <p class="hint section-hint"><span class="edited">aangepast</span> <%= edits.length %> <%= edits.length === 1 ? 'veld is' : 'velden zijn' %> in deze add-on gecorrigeerd. Smoobu zelf is niet aangepast.</p>
+    <form class="inline-form" method="post" action="<%= url('/siba/override/reset') %>">
+      <input type="hidden" name="id" value="<%= booking.id %>"><input type="hidden" name="back" value="/bookings/<%= encodeURIComponent(booking.id) %>/guests">
+      <button class="btn-contour small" type="submit">Aanpassingen ongedaan maken</button>
+    </form>
+  </div>
+<% } %>
 <% guests.forEach((g, i) => { %>
   <section class="card panel guest-card">
     <div class="checkin-head">
@@ -45,7 +55,7 @@
       <% } %>
     </div>
     <dl class="facts">
-      <% g.siba.forEach(f => { %><div><dt><%= f.label %></dt><dd><%= f.value || '—' %></dd></div><% }) %>
+      <% g.siba.forEach(f => { const ed = edits.find(e => e.guest === i && e.key === f.key); %><div><dt><%= f.label %><% if (ed) { %><span class="edited" title="Smoobu: <%= ed.from || 'leeg' %>">aangepast</span><% } %></dt><dd><%= f.value || '—' %></dd></div><% }) %>
     </dl>
     <% if (g.other.length) { %>
       <h3 class="dash-sub">Overige velden</h3>
@@ -64,6 +74,7 @@
     </div>
     <% if (!conversion.ok) { %>
       <p class="hint"><%= conversion.error %></p>
+      <%- include('../partials/queue-fix', { kind: conversion.problem.kind, value: conversion.problem.value, id: booking.id, back: '/bookings/' + encodeURIComponent(booking.id) + '/guests', meta: conversion.problem.meta, noqueue: true }) %>
     <% } else { %>
       <% conversion.warnings.forEach(w => { %><p class="hint warn-text">⚠ <%= w %></p><% }) %>
       <details class="queue-xml">

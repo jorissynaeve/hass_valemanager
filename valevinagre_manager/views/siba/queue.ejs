@@ -55,7 +55,7 @@
         </div>
         <% if (!r.conversion.ok) { %>
           <div class="errors" role="alert"><p><%= r.conversion.error %></p>
-            <%- include('../partials/queue-fix', { kind: r.conversion.problem.kind, value: r.conversion.problem.value, id: r.id, back: '/siba/queue' }) %>
+            <%- include('../partials/queue-fix', { kind: r.conversion.problem.kind, value: r.conversion.problem.value, id: r.id, back: '/siba/queue', meta: r.conversion.problem.meta }) %>
           </div>
         <% } %>
         <% r.conversion.warnings.forEach(w => { %><p class="hint warn-text">⚠ <%= w %></p><% }) %>
