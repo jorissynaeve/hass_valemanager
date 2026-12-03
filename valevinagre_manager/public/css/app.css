@@ -607,7 +607,7 @@ td.ua { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; }
 .tabs.scopes { margin-bottom: 1rem; }
 .status-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; padding: .7rem 0; border-top: 1px solid var(--line); }
 .status-row:first-of-type { border-top: 0; }
-.actions-row { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1rem; }
+.actions-row { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1rem; align-items: center; }
 .actions-row form { margin: 0; }
 .vnc-wrap { background: #1d1a16; border-radius: 10px; overflow: hidden; height: min(70vh, 800px); min-height: 320px; position: relative; }
 .vnc-wrap > div { width: 100%; height: 100%; }
