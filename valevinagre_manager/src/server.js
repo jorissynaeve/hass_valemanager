@@ -100,6 +100,7 @@ server.on('upgrade', (req, socket, head) => {
 // ---------------------------------------------------------------- start
 const port = Number(process.env.PORT) || 8099;
 server.listen(port, () => {
+  require('./sender').recover(); // wat halverwege het versturen stond, is onzeker
   console.log(`[vv-manager] luistert op poort ${port} (data: ${store.DATA_DIR})`);
   const refresh = () => { if (api.credentials()) api.refreshBookings().then((r) => console.log('[vv-manager] boekingen:', r.ok ? `${r.count} opgehaald` : r.error)); };
   const cache = store.bookingCache();

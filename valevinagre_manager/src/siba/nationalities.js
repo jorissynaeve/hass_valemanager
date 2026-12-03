@@ -9,7 +9,7 @@ const MAP = {
   FRA: ['FRANCAISE', 'FRANCE', 'FRENCH', 'FRANCAIS'],
   PRT: ['PORTUGAISE', 'PORTUGUESA', 'PORTUGAL', 'PORTUGUESE', 'PORTUGUES'],
   ESP: ['ESPANOLA', 'ESPANA', 'SPAIN', 'SPANISH', 'ESPANOL'],
-  DEU: ['D', 'GERMANY', 'DEUTSCH', 'DEUTSCHE', 'DEUTSCHLAND', 'GERMAN'],
+  D: ['DEU', 'GERMANY', 'DEUTSCH', 'DEUTSCHE', 'DEUTSCHLAND', 'GERMAN'], // SIBA gebruikt voor Duitsland 'D', niet 'DEU'
   NLD: ['NEDERLANDSE', 'NEDERLANDS', 'NEDERLAND', 'DUTCH', 'NETHERLANDS', 'THE NETHERLANDS', 'HOLLAND'],
   ITA: ['ITALIANA', 'ITALIANO', 'ITALY', 'ITALIAN', 'ITALIA'],
   BEL: ['BELGIUM', 'BELG', 'BELGIAN', 'BELGE', 'BELGIE', 'BELGIQUE', 'BELGISCH', 'BELGISCHE'],
@@ -62,6 +62,7 @@ const MAP = {
 
 const store = require('../store');
 const { Problem } = require('./problem');
+const { CODES } = require('./countries');
 
 const norm = (v) => String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().replace(/\s+/g, ' ').toUpperCase();
 
@@ -78,31 +79,37 @@ function toIso3(value, label) {
   const v = norm(value);
   if (!v) return '';
   const iso = custom('country')[v] || LOOKUP.get(v);
+  if (iso && !CODES.has(iso)) throw new Problem(`${label} “${String(value).trim()}”: de code ${iso} staat niet in de landenlijst van SIBA`, 'country', String(value).trim());
   if (!iso) throw new Problem(`${label} “${String(value).trim()}” is nog niet bekend voor SIBA`, 'country', String(value).trim());
   return iso;
 }
 
-// SIBA-documenttype. Alleen paspoort ("P") is bevestigd (de oude plugin stuurde altijd "P"); andere types bewust
-// niet raden: voeg ze zelf toe zodra je de juiste SIBA-code zeker weet.
-const DOC_TYPES = { PASSPORT: 'P', PASPOORT: 'P', PASSEPORT: 'P', PASAPORTE: 'P' };
+// SIBA-documenttypes (officiële documentatie): P = paspoort, B = Bilhete de Identidade (identiteitskaart), O = ander document.
+// Onbekende waarden uit Smoobu worden niet geraden: die kun je zelf vertalen (de oude plugin stuurde altijd "P").
+const DOC_TYPES = {
+  PASSPORT: 'P', PASPOORT: 'P', PASSEPORT: 'P', PASAPORTE: 'P', REISPASS: 'P',
+  'ID CARD': 'B', 'IDENTITY CARD': 'B', 'NATIONAL ID': 'B', 'NATIONAL ID CARD': 'B', IDENTITEITSKAART: 'B', 'CARTE D IDENTITE': 'B', PERSONALAUSWEIS: 'B', 'BILHETE DE IDENTIDADE': 'B',
+  OTHER: 'O', ANDERE: 'O', OVERIGE: 'O', 'DRIVING LICENCE': 'O', 'DRIVING LICENSE': 'O', 'DRIVERS LICENSE': 'O', RIJBEWIJS: 'O',
+};
 
 function docType(value) {
   const v = norm(value);
   const code = custom('doctype')[v] || DOC_TYPES[v];
-  if (!code) throw new Problem(`Documenttype “${String(value || '').trim()}” is nog niet bekend voor SIBA (alleen paspoort is bevestigd)`, 'doctype', String(value || '').trim());
+  if (!code) throw new Problem(`Documenttype “${String(value || '').trim()}” is nog niet bekend voor SIBA (P = paspoort, B = identiteitskaart, O = ander document)`, 'doctype', String(value || '').trim());
   return code;
 }
 
 // ---- eigen vertalingen beheren ----
-const KNOWN_CODES = Object.keys(MAP).sort();
+const KNOWN_CODES = [...CODES].sort();
 
 function addAlias(type, value, code) {
   if (!['country', 'doctype'].includes(type)) throw new Error('Onbekend type');
   const key = norm(value);
-  const c = String(code || '').trim().toUpperCase();
+  let c = String(code || '').trim().toUpperCase();
+  if (type === 'country' && c === 'DEU') c = 'D'; // Duitsland heet bij SIBA 'D'
   if (!key) throw new Error('Geen waarde');
-  if (type === 'country' && !/^[A-Z]{3}$/.test(c)) throw new Error('Een landcode bestaat uit 3 letters (ISO3, bv. NLD)');
-  if (type === 'doctype' && !/^[A-Z0-9]{1,4}$/.test(c)) throw new Error('Een documentcode is 1 tot 4 letters of cijfers');
+  if (type === 'country' && !CODES.has(c)) throw new Error(`“${c}” staat niet in de landenlijst van SIBA. Gebruik de ICAO-landcode, bv. NLD, BEL, FRA (Duitsland is D).`);
+  if (type === 'doctype' && !['P', 'B', 'O'].includes(c)) throw new Error('SIBA kent alleen P (paspoort), B (identiteitskaart) en O (ander document)');
   const settings = store.settings();
   const aliases = { country: {}, doctype: {}, ...(settings.sibaAliases || {}) };
   aliases[type] = { ...aliases[type], [key]: c };

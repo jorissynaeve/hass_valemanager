@@ -32,6 +32,38 @@
   </form>
 </section>
 
+<section class="card panel">
+  <h2>SIBA-verbinding</h2>
+  <p class="hint">
+    Gegevens om boekingen naar SIBA te sturen. De toegangssleutel (<em>chave de acesso</em>) kreeg je van SIBA na de registratie; hij wordt alleen in deze add-on
+    bewaard (in de instellingen, zoals je Smoobu-sleutel) en nooit getoond.
+    SIBA stuurt bevestigingen en foutmeldingen per e-mail naar het contactadres hieronder.
+  </p>
+  <form method="post" action="<%= url('/siba/connection') %>">
+    <div class="field-row">
+      <div class="field"><label for="nipc">NIPC (9 cijfers)</label><input id="nipc" name="nipc" inputmode="numeric" maxlength="9" required value="<%= conn.nipc %>"></div>
+      <div class="field"><label for="estab">Establishment</label><input id="estab" name="estab" inputmode="numeric" maxlength="2" required value="<%= conn.estab %>"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label for="skey">Toegangssleutel</label><input id="skey" name="key" type="password" inputmode="numeric" autocomplete="off" placeholder="<%= conn.hasKey ? 'Ingesteld; laat leeg om te behouden' : 'Nog niet ingesteld' %>"></div>
+      <div class="field"><label for="semail">Contact e-mail (voor bevestigingen en fouten)</label><input id="semail" name="email" type="email" value="<%= conn.email %>"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label for="senv">Omgeving</label>
+        <select id="senv" name="env">
+          <option value="production" <%= conn.env === 'production' ? 'selected' : '' %>>Productie (echte meldingen)</option>
+          <option value="development" <%= conn.env === 'development' ? 'selected' : '' %>>Test (SIBA-testomgeving, niets wordt als doorgestuurd gemarkeerd)</option>
+        </select>
+      </div>
+    </div>
+    <p class="hint">Voor de testomgeving gelden de gegevens van de fictieve eenheid uit het voorbeeldprogramma op de SIBA-site, niet die van jou.</p>
+    <div class="actions-row"><button class="btn" type="submit">Opslaan</button></div>
+  </form>
+  <% if (conn.hasKey) { %>
+    <form method="post" action="<%= url('/siba/connection/clear-key') %>" class="inline-form"><button class="link-btn danger" type="submit">Toegangssleutel verwijderen</button></form>
+  <% } %>
+</section>
+
 <%- include('_aliases') %>
 
 <section class="card panel">

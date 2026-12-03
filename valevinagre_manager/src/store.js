@@ -60,6 +60,10 @@ module.exports = {
   overrides: () => load('overrides', {}),
   saveOverrides: (v) => save('overrides', v),
 
+  // [{ id, name, at, env, status, message, errors, raw, xml }]: wat er naar SIBA verstuurd is en wat SIBA antwoordde (nieuwste eerst)
+  sendLog: () => load('sendlog', []),
+  saveSendLog: (v) => save('sendlog', v),
+
   // Smoobu-cookies uit de login (inclusief sessiecookies): geheim, net als de instellingen
   cookies: () => load('cookies', []),
   saveCookies: (v) => save('cookies', v),

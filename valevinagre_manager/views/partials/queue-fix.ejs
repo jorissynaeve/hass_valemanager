@@ -6,7 +6,7 @@
     <input type="hidden" name="type" value="country"><input type="hidden" name="value" value="<%= value %>">
     <input type="hidden" name="id" value="<%= id %>"><input type="hidden" name="back" value="<%= back %>"><input type="hidden" name="r" value="<%= tok %>"><% if (locals.noqueue) { %><input type="hidden" name="noqueue" value="1"><% } %>
     <label for="c-<%= uid %>">“<%= value %>” hoort bij land (ISO3-code)</label>
-    <input id="c-<%= uid %>" name="code" required maxlength="3" minlength="3" pattern="[A-Za-z]{3}" placeholder="bv. NLD" autocomplete="off" class="code-input">
+    <input id="c-<%= uid %>" name="code" required maxlength="3" minlength="1" pattern="[A-Za-z]{1,3}" placeholder="bv. NLD" autocomplete="off" class="code-input">
     <button class="btn small" type="submit"><%= saveText %></button>
   </form>
 <% } else if (kind === 'doctype') { %>
@@ -14,9 +14,9 @@
     <input type="hidden" name="type" value="doctype"><input type="hidden" name="value" value="<%= value %>">
     <input type="hidden" name="id" value="<%= id %>"><input type="hidden" name="back" value="<%= back %>"><input type="hidden" name="r" value="<%= tok %>"><% if (locals.noqueue) { %><input type="hidden" name="noqueue" value="1"><% } %>
     <label for="d-<%= uid %>">“<%= value %>” heeft SIBA-code</label>
-    <input id="d-<%= uid %>" name="code" required maxlength="4" pattern="[A-Za-z0-9]{1,4}" placeholder="bv. P" autocomplete="off" class="code-input">
+    <input id="d-<%= uid %>" name="code" required maxlength="1" pattern="[PpBbOo]" placeholder="P, B of O" autocomplete="off" class="code-input">
     <button class="btn small" type="submit"><%= saveText %></button>
-    <span class="hint">Alleen invullen als je de juiste SIBA-code zeker weet.</span>
+    <span class="hint">P = paspoort, B = identiteitskaart, O = ander document.</span>
   </form>
 <% } else if (kind === 'date' && typeof m.guest === 'number') { %>
   <form class="fix-form" method="post" action="<%= url('/siba/override') %>">

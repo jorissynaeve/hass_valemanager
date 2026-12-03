@@ -43,6 +43,16 @@ function add(ids) {
   return out;
 }
 
+// Een wachtrij-regel bijwerken (status van het versturen)
+function patch(id, fields) {
+  const q = { ...store.queue() };
+  if (!q[String(id)]) return;
+  const next = { ...q[String(id)], ...fields };
+  for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k];
+  q[String(id)] = next;
+  store.saveQueue(q);
+}
+
 function remove(id) {
   const q = { ...store.queue() };
   if (!q[String(id)]) return;
@@ -58,8 +68,8 @@ function list() {
   const rows = [];
   for (const id of Object.keys(q)) {
     const b = bookings.find(id);
-    if (!b) { rows.push({ id, queuedAt: q[id].at, booking: null, conversion: { ok: false, error: 'Boeking staat niet meer in de opgehaalde Smoobu-boekingen', warnings: [], xml: '', problem: { kind: 'notfound', value: '' } } }); continue; }
-    rows.push({ id, queuedAt: q[id].at, booking: b, conversion: convert(b, b.checkinRecord) });
+    if (!b) { rows.push({ id, queuedAt: q[id].at, entry: q[id], booking: null, conversion: { ok: false, error: 'Boeking staat niet meer in de opgehaalde Smoobu-boekingen', warnings: [], xml: '', problem: { kind: 'notfound', value: '' } } }); continue; }
+    rows.push({ id, queuedAt: q[id].at, entry: q[id], booking: b, conversion: convert(b, b.checkinRecord) });
   }
   return rows.sort((a, b) => (a.booking?.arrival || '').localeCompare(b.booking?.arrival || ''));
 }
@@ -81,4 +91,4 @@ function group(items) {
   return { groups, rest };
 }
 
-module.exports = { has, count, problem, add, remove, clear, list, group, sameValue, GROUPABLE };
+module.exports = { has, count, problem, add, remove, patch, clear, list, group, sameValue, GROUPABLE };

@@ -1,0 +1,41 @@
+<%- include('../partials/header') %>
+<%- include('_head') %>
+
+<section class="card panel">
+  <h2>Doorsturen naar SIBA bevestigen</h2>
+  <% if (env === 'production') { %>
+    <div class="errors" role="alert"><p><strong>Productie:</strong> dit zijn echte meldingen aan de autoriteiten. Een verkeerde of dubbele melding kun je alleen per e-mail laten corrigeren bij SIBA (siba@sef.pt).</p></div>
+  <% } else { %>
+    <div class="flash" role="status">Testomgeving van SIBA: er wordt niets als doorgestuurd gemarkeerd en de boekingen blijven in de wachtrij.</div>
+  <% } %>
+  <p class="hint">
+    <%= rows.length %> <%= rows.length === 1 ? 'boeking wordt' : 'boekingen worden' %> verstuurd, elk als apart bestand, na elkaar.
+    De add-on stopt zodra SIBA onduidelijk antwoordt, de verbinding mislukt of 3 boekingen achter elkaar worden afgewezen.
+    Bevestiging en eventuele fouten stuurt SIBA ook per e-mail naar <strong><%= contactEmail %></strong>.
+  </p>
+
+  <table class="mini">
+    <thead><tr><th>Aankomst</th><th>Gast</th><th>Accommodatie</th><th class="num">Gasten</th></tr></thead>
+    <tbody>
+      <% rows.forEach(r => { %>
+        <tr>
+          <td><%= fmtDate(r.booking.arrival) %></td>
+          <td><a href="<%= url('/bookings/' + encodeURIComponent(r.id) + '/guests') %>"><%= r.booking.guestName || 'Onbekende gast' %></a>
+            <% r.conversion.warnings.forEach(w => { %><br><span class="hint warn-text">⚠ <%= w %></span><% }) %></td>
+          <td><%= r.booking.apartment %></td>
+          <td class="num"><%= r.conversion.guestCount %></td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+
+  <form method="post" action="<%= url('/siba/queue/send') %>" class="send-confirm">
+    <% if (ids.length) { %><input type="hidden" name="ids" value="<%= ids.join(',') %>"><% } %>
+    <label class="check"><input type="checkbox" name="confirm" value="1" required> Ik heb de gegevens gecontroleerd en wil deze naar SIBA sturen<% if (env === 'production') { %> (productie)<% } %>.</label>
+    <div class="actions-row">
+      <button class="btn" type="submit">Nu doorsturen</button>
+      <a class="btn-contour" href="<%= url('/siba/queue') %>">Annuleren</a>
+    </div>
+  </form>
+</section>
+<%- include('../partials/footer') %>

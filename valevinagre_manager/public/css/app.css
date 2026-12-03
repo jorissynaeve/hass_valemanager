@@ -711,3 +711,10 @@ input.pick, #pickall { width: 1.15rem; height: 1.15rem; accent-color: var(--acce
 .dash-tiles .tile.warn { border-color: #d9a441; box-shadow: inset 0 3px 0 #d9a441, var(--shadow); }
 .breakdown { margin: .2rem 0 .4rem; display: flex; flex-wrap: wrap; gap: .4rem; }
 .sect { margin-bottom: clamp(1rem, 3vw, 1.75rem); }
+
+/* ---------- Doorsturen naar SIBA ---------- */
+.send-status { margin-top: 1rem; padding: .8rem 1rem; border-radius: var(--radius); border: 1px solid var(--line); background: var(--paper); }
+.send-status.send-ok { border-color: #56603a55; background: #56603a14; }
+.send-status.send-bad { border-color: #9b2c1f55; background: #9b2c1f12; }
+.send-status .hint { margin: .2rem 0; }
+.send-confirm { margin-top: 1.25rem; display: grid; gap: 1rem; }

@@ -1,4 +1,4 @@
-<%- include('../partials/header') %>
+<%- include('../partials/header', { autorefresh: job.running ? 3 : null }) %>
 <%- include('_head') %>
 <%- include('../partials/queue-result') %>
 <% if (msg) { %><div class="flash" role="status"><%= msg %></div><% } %>
@@ -9,18 +9,39 @@
     <div>
       <h2>Wachtrij</h2>
       <p class="hint">
-        Boekingen met een compleet check-in, klaargezet om in één keer naar SIBA te sturen.
-        Hieronder zie je per boeking of de omzetting naar het SIBA-bestand lukt.
+        Boekingen met een compleet check-in, klaargezet om in één keer naar SIBA te sturen. Elke boeking gaat als apart bestand;
+        pas als SIBA het aanneemt (antwoord “0”) wordt de boeking als doorgestuurd gemarkeerd.
       </p>
     </div>
     <div class="actions-row">
-      <button class="btn" type="button" disabled title="Het doorsturen zelf komt in de volgende stap">Alles doorsturen<% if (rows.length) { %> (<%= okCount %>)<% } %></button>
+      <% if (canSend) { %>
+        <a class="btn" href="<%= url('/siba/queue/send') %>">Alles doorsturen (<%= sendable %>)</a>
+      <% } else { %>
+        <button class="btn" type="button" disabled>Alles doorsturen<% if (sendable) { %> (<%= sendable %>)<% } %></button>
+      <% } %>
       <% if (rows.length) { %>
         <form method="post" action="<%= url('/siba/queue/clear') %>" class="inline-form"><button class="btn-contour" type="submit">Wachtrij legen</button></form>
       <% } %>
     </div>
   </div>
-  <p class="hint">Doorsturen is nog niet beschikbaar: de wachtrij wordt nu alleen klaargezet en gecontroleerd. Er wordt niets naar SIBA verstuurd.</p>
+  <% if (!hasKey) { %>
+    <p class="hint"><span class="badge warn">Nog niet ingesteld</span> Vul eerst je toegangssleutel voor SIBA in bij <a href="<%= url('/siba/config') %>">Config</a>.</p>
+  <% } else { %>
+    <p class="hint">Omgeving: <% if (env === 'production') { %><span class="badge bad">Productie: echte verzending</span><% } else { %><span class="badge warn">Testomgeving (niets wordt als doorgestuurd gemarkeerd)</span><% } %> · bevestiging en foutmeldingen van SIBA gaan per e-mail naar <strong><%= contactEmail %></strong>.</p>
+  <% } %>
+
+  <% if (job.running || job.finishedAt) { %>
+    <div class="send-status <%= job.running ? '' : (job.stopped || job.problems ? 'send-bad' : 'send-ok') %>">
+      <strong><%= job.running ? 'Bezig met versturen…' : 'Laatste verzending' %></strong>
+      <p class="hint"><%= job.message %></p>
+      <% if (job.running) { %><div class="progress"><i style="width: <%= job.total ? Math.round(100 * job.done / job.total) : 5 %>%"></i></div><% } %>
+      <% if (!job.running && job.results.length) { %>
+        <ul class="result-list">
+          <% job.results.forEach(r => { %><li><span class="badge <%= r.status === 'ok' ? 'ok' : (r.status === 'uncertain' ? 'warn' : 'bad') %>"><%= ({ ok: 'aangenomen', rejected: 'afgewezen', failed: 'niet verstuurd', uncertain: 'onzeker' })[r.status] || r.status %></span> <%= r.name %><% if (r.status !== 'ok') { %> — <%= r.message %><% } %></li><% }) %>
+        </ul>
+      <% } %>
+    </div>
+  <% } %>
 </section>
 
 <% if (!rows.length) { %>
@@ -30,7 +51,7 @@
   </div>
 <% } else { %>
   <% if (okCount < rows.length) { %>
-    <div class="errors" role="alert"><p><%= rows.length - okCount %> van de <%= rows.length %> boekingen kunnen niet naar het SIBA-formaat omgezet worden. Los dat op of haal ze uit de wachtrij; anders zouden ze bij het doorsturen niet meegaan.</p></div>
+    <div class="errors" role="alert"><p><%= rows.length - okCount %> van de <%= rows.length %> boekingen kunnen niet naar het SIBA-formaat omgezet worden. Los dat op of haal ze uit de wachtrij; anders gaan ze bij het doorsturen niet mee.</p></div>
   <% } %>
   <% if (groups.length) { %>
     <div class="errors result" role="alert">
@@ -41,7 +62,7 @@
     </div>
   <% } %>
   <div class="queue-list">
-    <% rows.forEach(r => { const b = r.booking; %>
+    <% rows.forEach(r => { const b = r.booking; const st = r.entry && r.entry.status; %>
       <section class="card panel queue-item">
         <div class="checkin-head">
           <div>
@@ -54,13 +75,36 @@
             </p>
           </div>
           <div class="actions-row">
-            <% if (r.conversion.ok) { %><span class="badge ok">Klaar om door te sturen</span><% } else { %><span class="badge bad">Niet te converteren</span><% } %>
+            <% if (st === 'uncertain') { %><span class="badge warn">Onzeker of aangekomen</span>
+            <% } else if (st === 'rejected') { %><span class="badge bad">Afgewezen door SIBA</span>
+            <% } else if (st === 'failed') { %><span class="badge bad">Niet verstuurd</span>
+            <% } else if (st === 'tested') { %><span class="badge ok">Test aangenomen</span>
+            <% } else if (st === 'sending') { %><span class="badge warn">Bezig…</span>
+            <% } else if (r.conversion.ok) { %><span class="badge ok">Klaar om door te sturen</span>
+            <% } else { %><span class="badge bad">Niet te converteren</span><% } %>
+            <% if (canSend && r.conversion.ok && !['uncertain', 'sending'].includes(st)) { %>
+              <a class="btn-contour small" href="<%= url('/siba/queue/send?ids=' + encodeURIComponent(r.id)) %>"><%= st === 'rejected' || st === 'failed' ? 'Opnieuw versturen' : 'Alleen deze doorsturen' %></a>
+            <% } %>
             <form method="post" action="<%= url('/siba/queue/' + encodeURIComponent(r.id) + '/remove') %>" class="inline-form">
               <input type="hidden" name="back" value="/siba/queue">
               <button class="btn-contour small" type="submit">Uit wachtrij</button>
             </form>
           </div>
         </div>
+        <% if (r.entry && r.entry.message && st !== 'tested') { %>
+          <div class="<%= st === 'uncertain' ? 'flash' : 'errors' %>" role="alert">
+            <p><strong><%= st === 'uncertain' ? 'Onzeker' : 'SIBA zegt' %>:</strong> <%= r.entry.message %> <span class="hint">(<%= fmtDateTime(r.entry.lastAt) %>)</span></p>
+            <% if (st === 'uncertain') { %>
+              <p class="hint">Controleer in het SIBA-portaal (Entrega de Boletins → Consulta de Ofícios Emitidos) of dit bestand is aangekomen en kies dan:</p>
+              <div class="actions-row">
+                <form method="post" action="<%= url('/siba/queue/' + encodeURIComponent(r.id) + '/resolve') %>" class="inline-form"><button class="btn small" type="submit" name="action" value="sent">Het is aangekomen: als doorgestuurd markeren</button></form>
+                <form method="post" action="<%= url('/siba/queue/' + encodeURIComponent(r.id) + '/resolve') %>" class="inline-form"><button class="btn-contour small" type="submit" name="action" value="retry">Niet aangekomen: opnieuw proberen</button></form>
+              </div>
+            <% } %>
+          </div>
+        <% } else if (r.entry && r.entry.message) { %>
+          <p class="hint"><%= r.entry.message %></p>
+        <% } %>
         <% if (!r.conversion.ok) { %>
           <div class="errors" role="alert"><p><%= r.conversion.error %></p>
             <% if (!['country', 'doctype'].includes(r.conversion.problem.kind)) { %><%- include('../partials/queue-fix', { kind: r.conversion.problem.kind, value: r.conversion.problem.value, id: r.id, back: '/siba/queue', meta: r.conversion.problem.meta }) %><% } else { %><p class="hint">Zie hierboven voor de oplossing.</p><% } %>
@@ -77,5 +121,28 @@
       </section>
     <% }) %>
   </div>
+<% } %>
+
+<% if (sendLog.length) { %>
+  <section class="card panel">
+    <h2>Verzendlog</h2>
+    <p class="hint">Wat er naar SIBA is gestuurd en wat SIBA antwoordde (laatste <%= sendLog.length %>). Krijg je later toch een e-mail van SIBA met een fout, zoek dan hier de boeking op: je ziet het bestand dat is verstuurd.</p>
+    <table class="mini">
+      <thead><tr><th>Tijdstip</th><th>Boeking</th><th>Omgeving</th><th>Uitkomst</th></tr></thead>
+      <tbody>
+        <% sendLog.forEach(l => { %>
+          <tr>
+            <td><%= fmtDateTime(l.at) %></td>
+            <td><a href="<%= url('/bookings/' + encodeURIComponent(l.id) + '/guests') %>"><%= l.name %></a></td>
+            <td><%= l.env === 'production' ? 'Productie' : 'Test' %></td>
+            <td><span class="badge <%= l.status === 'ok' ? 'ok' : (l.status === 'uncertain' ? 'warn' : 'bad') %>"><%= ({ ok: 'aangenomen', rejected: 'afgewezen', failed: 'niet verstuurd', uncertain: 'onzeker' })[l.status] || l.status %></span>
+              <% if (l.status !== 'ok') { %> <%= l.message %><% } %>
+              <% if (l.xml) { %><details class="queue-xml"><summary>Bestand en antwoord</summary><pre class="raw"><%= l.xml %></pre><pre class="raw">Antwoord SIBA: <%= l.raw || '(geen)' %></pre></details><% } %>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </section>
 <% } %>
 <%- include('../partials/footer') %>

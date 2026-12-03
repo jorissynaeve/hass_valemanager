@@ -11,6 +11,8 @@ const bookings = require('../bookings');
 const sent = require('../sent');
 const queue = require('../queue');
 const web = require('../web');
+const sender = require('../sender');
+const sibaConfig = require('../siba/config');
 const { backTarget } = require('../back');
 const { convert, sibaDate, suggestDate } = require('../siba/builder');
 const overrides = require('../overrides');
@@ -71,6 +73,9 @@ router.get('/queue', (req, res) => {
   res.render('siba/queue', {
     title: 'SIBA · Wachtrij', tab: 'queue', rows, groups: grouped.groups,
     okCount: rows.filter((r) => r.conversion.ok).length,
+    job: sender.job, hasKey: !!sibaConfig.key(), env: sibaConfig.environment(), contactEmail: sibaConfig.email(),
+    sendable: sender.eligible().length, canSend: !!sibaConfig.key() && sender.eligible().length > 0 && !sender.job.running,
+    sendLog: store.sendLog().slice(0, 20),
     msg: String(req.query.msg || ''), err: String(req.query.err || ''),
   });
 });
@@ -197,9 +202,56 @@ router.post('/override/reset', (req, res) => {
   res.redirect(req.base + backTarget(req.body.back, '/siba/queue'));
 });
 
+// SIBA-verbinding: NIPC, establishment, toegangssleutel (alleen overschreven als je iets invult), e-mail, omgeving
+router.post('/connection', (req, res) => {
+  const nipc = String(req.body.nipc || '').trim();
+  const estab = String(req.body.estab || '').trim();
+  const email = String(req.body.email || '').trim();
+  const key = String(req.body.key || '').trim();
+  const env = req.body.env === 'development' ? 'development' : 'production';
+  if (!/^[0-9]{9}$/.test(nipc)) return backTo(req, res, 'config', 'Het NIPC bestaat uit 9 cijfers.', true);
+  if (!/^[0-9]{1,2}$/.test(estab)) return backTo(req, res, 'config', 'Het establishment-nummer bestaat uit 1 of 2 cijfers (meestal 0 of 00).', true);
+  if (email && !/^[^\s@]+@[^\s@]+[.][^\s@]+$/.test(email)) return backTo(req, res, 'config', 'Dat e-mailadres lijkt niet te kloppen.', true);
+  if (key && !/^[0-9]+$/.test(key)) return backTo(req, res, 'config', 'De toegangssleutel bestaat alleen uit cijfers.', true);
+  const settings = store.settings();
+  store.saveSettings({ ...settings, sibaNipc: nipc, sibaEstab: estab, sibaEmail: email, sibaEnv: env, ...(key ? { sibaKey: key } : {}) });
+  return backTo(req, res, 'config', `SIBA-verbinding opgeslagen${key ? ' (nieuwe sleutel)' : ''}. Omgeving: ${env === 'production' ? 'productie' : 'test'}.`);
+});
+
+router.post('/connection/clear-key', (req, res) => {
+  const { sibaKey, ...rest } = store.settings(); // eslint-disable-line no-unused-vars
+  store.saveSettings(rest);
+  backTo(req, res, 'config', 'Toegangssleutel verwijderd.');
+});
+
 router.post('/alias/delete', (req, res) => {
   builderNames.removeAlias(String(req.body.type || ''), String(req.body.key || ''));
   res.redirect(`${req.base}/siba/config?msg=${encodeURIComponent('Vertaling verwijderd.')}`);
+});
+
+// ---- Doorsturen: eerst een bevestigingspagina, daarna op de achtergrond versturen ----
+
+const parseIdList = (v) => String(v || '').split(',').map((x) => x.trim()).filter((x) => /^[0-9]+$/.test(x));
+
+router.get('/queue/send', (req, res) => {
+  const ids = parseIdList(req.query.ids);
+  const rows = sender.eligible(ids.length ? ids : null);
+  if (!sibaConfig.key()) return res.redirect(`${req.base}/siba/queue?err=${encodeURIComponent('Stel eerst je SIBA-toegangssleutel in (SIBA → Config).')}`);
+  if (!rows.length) return res.redirect(`${req.base}/siba/queue?err=${encodeURIComponent('Er is niets te versturen.')}`);
+  return res.render('siba/send', { title: 'SIBA · Doorsturen', tab: 'queue', rows, ids, env: sibaConfig.environment(), contactEmail: sibaConfig.email() });
+});
+
+router.post('/queue/send', (req, res) => {
+  if (req.body.confirm !== '1') return res.redirect(`${req.base}/siba/queue?err=${encodeURIComponent('Bevestig eerst dat je wilt doorsturen.')}`);
+  const ids = parseIdList(req.body.ids);
+  const r = sender.start(ids.length ? ids : null);
+  res.redirect(`${req.base}/siba/queue?${r.started ? 'msg' : 'err'}=${encodeURIComponent(r.message)}`);
+});
+
+// Een boeking waarvan onzeker is of SIBA hem kreeg: als doorgestuurd markeren, of opnieuw proberen
+router.post('/queue/:id/resolve', (req, res) => {
+  const ok = sender.resolve(req.params.id, String(req.body.action || ''));
+  res.redirect(`${req.base}/siba/queue?${ok ? 'msg' : 'err'}=${encodeURIComponent(ok ? 'Bijgewerkt.' : 'Dat kan niet voor deze boeking.')}`);
 });
 
 router.post('/queue/clear', (req, res) => {
@@ -226,6 +278,7 @@ router.get('/config', (req, res) => {
     title: 'SIBA · Config', tab: 'config',
     sibaFrom: store.settings().sibaFrom || '',
     aliases: builderNames.aliases(),
+    conn: { nipc: sibaConfig.nipc(), estab: sibaConfig.estab(), email: sibaConfig.email(), env: sibaConfig.environment(), hasKey: !!sibaConfig.key() },
     sentCount: Object.values(store.sent()).filter((s) => s.state === 'sent').length,
     msg: String(req.query.msg || ''), err: String(req.query.err || ''),
   });
