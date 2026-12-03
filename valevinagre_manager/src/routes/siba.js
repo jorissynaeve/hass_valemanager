@@ -12,6 +12,8 @@ const sent = require('../sent');
 const queue = require('../queue');
 const { backTarget } = require('../back');
 const { convert } = require('../siba/builder');
+const builderNames = require('../siba/nationalities');
+const flash = require('../flash');
 
 const backTo = (req, res, page, msg, err = false) => res.redirect(`${req.base}/siba/${page}?${err ? 'err' : 'msg'}=${encodeURIComponent(msg)}`);
 
@@ -65,18 +67,36 @@ router.get('/queue', (req, res) => {
   });
 });
 
-// Meerdere boekingen tegelijk (selectie in de lijst) of één boeking (knop)
+// Meerdere boekingen tegelijk (selectie in de lijst) of één boeking (knop). Het resultaat wordt onthouden en na de
+// redirect getoond: wat gelukt is en per mislukte boeking de reden en een oplossing.
+const withResult = (req, back, result) => {
+  const sep = back.includes('?') ? '&' : '?';
+  return `${req.base}${back}${sep}r=${flash.put({ ...result, back })}`;
+};
+
 router.post('/queue/add', (req, res) => {
   const ids = [].concat(req.body.ids || []).map(String).filter((id) => /^[0-9]+$/.test(id));
   const back = backTarget(req.body.back, '/siba');
-  const sep = back.includes('?') ? '&' : '?';
-  if (!ids.length) return res.redirect(`${req.base}${back}${sep}err=${encodeURIComponent('Selecteer eerst een of meer boekingen.')}`);
-  const r = queue.add(ids);
-  const parts = [];
-  if (r.added) parts.push(`${r.added} ${r.added === 1 ? 'boeking' : 'boekingen'} in de wachtrij gezet.`);
-  if (r.skipped.length) parts.push(`Niet toegevoegd: ${r.skipped.map((s) => `${s.name} (${s.why})`).join('; ')}.`);
-  const key = r.skipped.length && !r.added ? 'err' : 'msg';
-  return res.redirect(`${req.base}${back}${sep}${key}=${encodeURIComponent(parts.join(' ') || 'Stond al in de wachtrij.')}`);
+  if (!ids.length) return res.redirect(withResult(req, back, { added: [], already: [], failed: [], notice: 'Selecteer eerst een of meer boekingen.' }));
+  return res.redirect(withResult(req, back, queue.add(ids)));
+});
+
+// Oplossing voor een onbekend land/nationaliteit of documenttype: eigen vertaling opslaan en de boeking opnieuw proberen.
+router.post('/alias', (req, res) => {
+  const back = backTarget(req.body.back, '/siba/queue');
+  const id = /^[0-9]+$/.test(String(req.body.id || '')) ? String(req.body.id) : '';
+  try {
+    builderNames.addAlias(String(req.body.type || ''), String(req.body.value || ''), String(req.body.code || ''));
+  } catch (e) {
+    return res.redirect(withResult(req, back, { added: [], already: [], failed: [], notice: e.message, bad: true }));
+  }
+  if (!id) return res.redirect(withResult(req, back, { added: [], already: [], failed: [], notice: 'Vertaling opgeslagen.' }));
+  return res.redirect(withResult(req, back, { ...queue.add([id]), notice: 'Vertaling opgeslagen; boeking opnieuw geprobeerd.' }));
+});
+
+router.post('/alias/delete', (req, res) => {
+  builderNames.removeAlias(String(req.body.type || ''), String(req.body.key || ''));
+  res.redirect(`${req.base}/siba/config?msg=${encodeURIComponent('Vertaling verwijderd.')}`);
 });
 
 router.post('/queue/clear', (req, res) => {
@@ -102,6 +122,7 @@ router.get('/config', (req, res) => {
   res.render('siba/config', {
     title: 'SIBA · Config', tab: 'config',
     sibaFrom: store.settings().sibaFrom || '',
+    aliases: builderNames.aliases(),
     sentCount: Object.values(store.sent()).filter((s) => s.state === 'sent').length,
     msg: String(req.query.msg || ''), err: String(req.query.err || ''),
   });

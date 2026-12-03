@@ -4,10 +4,9 @@
 // Port van siba-sync/siba_sync/builder.py. Er wordt hier niets verstuurd; dit is alleen de conversie.
 
 const config = require('./config');
-const { toIso3, docType, Unsupported } = require('./nationalities');
+const { toIso3, docType } = require('./nationalities');
+const { Problem } = require('./problem');
 const { SIBA_FIELDS } = require('../checkin');
-
-class Incomplete extends Error {}
 
 const escapeXml = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const pad = (n) => String(n).padStart(2, '0');
@@ -19,7 +18,7 @@ function sibaDate(s, label) {
   if (m) return `${m[3]}-${pad(m[2])}-${pad(m[1])}T00:00:00`;
   m = /^(\d{4})-(\d{2})-(\d{2})/.exec(text);
   if (m) return `${m[1]}-${m[2]}-${m[3]}T00:00:00`;
-  throw new Incomplete(`${label}: ongeldige datum “${text}”`);
+  throw new Problem(`${label}: ongeldige datum “${text}”`, 'date', text);
 }
 
 const isoDay = (sibaStamp) => sibaStamp.slice(0, 10);
@@ -31,22 +30,22 @@ function localStamp(d = new Date()) {
 const get = (guest, key) => (guest.find(([k]) => k.toLowerCase() === key)?.[1] || '').trim();
 
 // booking: { id, arrival, departure } (ISO-datums uit Smoobu); record: opgeslagen check-in ({ arrival, departure, guests }).
-// -> { xml, warnings: [] }   of gooit Incomplete / Unsupported met een leesbare melding.
+// -> { xml, warnings: [] }   of gooit een Problem met een leesbare melding.
 function build(booking, record) {
   const guests = record?.guests || [];
-  if (!guests.length) throw new Incomplete('Check-in nog niet ingevuld (geen gasten)');
+  if (!guests.length) throw new Problem('Check-in nog niet ingevuld (geen gasten)', 'missing');
 
   const warnings = [];
   const arrival = sibaDate(record.arrival || booking.arrival, 'Aankomst');
   const departure = sibaDate(record.departure || booking.departure, 'Vertrek');
   if (booking.arrival && isoDay(arrival) !== booking.arrival) warnings.push(`Aankomst in het check-in-formulier (${isoDay(arrival)}) wijkt af van de boeking (${booking.arrival})`);
   if (booking.departure && isoDay(departure) !== booking.departure) warnings.push(`Vertrek in het check-in-formulier (${isoDay(departure)}) wijkt af van de boeking (${booking.departure})`);
-  if (isoDay(departure) < isoDay(arrival)) throw new Incomplete('Vertrek ligt vóór aankomst');
+  if (isoDay(departure) < isoDay(arrival)) throw new Problem('Vertrek ligt vóór aankomst', 'date');
 
   const rows = guests.map((g, i) => {
     const who = i === 0 ? 'Hoofdgast' : `Gast ${i + 1}`;
     const missing = SIBA_FIELDS.filter(([k]) => !get(g, k)).map(([, label]) => label);
-    if (missing.length) throw new Incomplete(`${who}: ontbreekt ${missing.join(', ')}`);
+    if (missing.length) throw new Problem(`${who}: ontbreekt ${missing.join(', ')}`, 'missing');
     try {
       // Zoals in de plugin: het enige 'Country'-veld geldt voor documentland en residentie.
       const country = toIso3(get(g, 'country'), 'Land');
@@ -58,8 +57,7 @@ function build(booking, record) {
         country, city: get(g, 'city'),
       };
     } catch (e) {
-      if (e instanceof Incomplete || e instanceof Unsupported) throw new e.constructor(`${who}: ${e.message}`);
-      throw e;
+      throw e instanceof Problem ? e.prefixed(who) : e;
     }
   });
 
@@ -92,12 +90,12 @@ function build(booking, record) {
   return { xml: x.join('\n'), warnings, guestCount: rows.length };
 }
 
-// Veilige variant: nooit een exception, maar { ok, xml, warnings, error }.
+// Veilige variant: nooit een exception, maar { ok, xml, warnings, error, problem: { kind, value } }.
 function convert(booking, record) {
   try {
     return { ok: true, error: '', ...build(booking, record) };
   } catch (err) {
-    if (err instanceof Incomplete || err instanceof Unsupported) return { ok: false, xml: '', warnings: [], guestCount: 0, error: err.message };
+    if (err instanceof Problem) return { ok: false, xml: '', warnings: [], guestCount: 0, error: err.message, problem: { kind: err.kind, value: err.value } };
     throw err;
   }
 }

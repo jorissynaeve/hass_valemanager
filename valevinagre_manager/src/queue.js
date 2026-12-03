@@ -13,31 +13,32 @@ const { convert } = require('./siba/builder');
 const has = (id) => !!store.queue()[String(id)];
 const count = () => Object.keys(store.queue()).length;
 
-// Mag deze boeking in de wachtrij? -> '' of de reden waarom niet
-function reason(b) {
-  if (!b) return 'Boeking niet gevonden';
-  if (b.siba?.state === 'sent') return 'is al doorgestuurd';
-  if (b.siba?.state === 'skipped') return 'is overgeslagen';
-  if (b.checkin.state !== 'ok') return 'check-in is nog niet compleet';
+// Mag deze boeking in de wachtrij? -> null of { kind, message, value }
+// kind: notfound | sent | skipped | incomplete | missing | date | country | doctype  (bepaalt welke oplossing we tonen)
+function problem(b) {
+  if (!b) return { kind: 'notfound', message: 'Boeking niet gevonden', value: '' };
+  if (b.siba?.state === 'sent') return { kind: 'sent', message: 'Is al als doorgestuurd gemarkeerd', value: '' };
+  if (b.siba?.state === 'skipped') return { kind: 'skipped', message: 'Is als overgeslagen gemarkeerd', value: '' };
+  if (b.checkin.state !== 'ok') return { kind: 'incomplete', message: 'Het check-in is nog niet compleet', value: '' };
   const c = convert(b, b.checkinRecord);
-  if (!c.ok) return `kan niet naar SIBA-formaat: ${c.error}`;
-  return '';
+  return c.ok ? null : { kind: c.problem.kind, message: c.error, value: c.problem.value };
 }
 
-// ids -> { added, skipped: [{ id, name, why }] }
+// ids -> { added: [{ id, name }], failed: [{ id, name, kind, message, value }] }
 function add(ids) {
   const q = { ...store.queue() };
-  const out = { added: 0, skipped: [] };
+  const out = { added: [], failed: [], already: [] };
   for (const raw of ids) {
     const id = String(raw);
     const b = bookings.find(id);
-    if (q[id]) continue;
-    const why = reason(b);
-    if (why) { out.skipped.push({ id, name: b?.guestName || id, why }); continue; }
+    const name = b?.guestName || `Boeking ${id}`;
+    if (q[id]) { out.already.push({ id, name }); continue; }
+    const p = problem(b);
+    if (p) { out.failed.push({ id, name, ...p }); continue; }
     q[id] = { at: new Date().toISOString() };
-    out.added += 1;
+    out.added.push({ id, name });
   }
-  if (out.added) store.saveQueue(q);
+  if (out.added.length) store.saveQueue(q);
   return out;
 }
 
@@ -56,10 +57,10 @@ function list() {
   const rows = [];
   for (const id of Object.keys(q)) {
     const b = bookings.find(id);
-    if (!b) { rows.push({ id, queuedAt: q[id].at, booking: null, conversion: { ok: false, error: 'Boeking staat niet meer in de opgehaalde Smoobu-boekingen', warnings: [], xml: '' } }); continue; }
+    if (!b) { rows.push({ id, queuedAt: q[id].at, booking: null, conversion: { ok: false, error: 'Boeking staat niet meer in de opgehaalde Smoobu-boekingen', warnings: [], xml: '', problem: { kind: 'notfound', value: '' } } }); continue; }
     rows.push({ id, queuedAt: q[id].at, booking: b, conversion: convert(b, b.checkinRecord) });
   }
   return rows.sort((a, b) => (a.booking?.arrival || '').localeCompare(b.booking?.arrival || ''));
 }
 
-module.exports = { has, count, reason, add, remove, clear, list };
+module.exports = { has, count, problem, add, remove, clear, list };

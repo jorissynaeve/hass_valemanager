@@ -1,0 +1,29 @@
+<%# Resultaat van "in wachtrij zetten" (res.locals.queueResult): gelukt (groen) en per mislukte boeking de reden + oplossing (rood). %>
+<% const qr = locals.queueResult; if (qr) { %>
+  <% if (qr.notice) { %><div class="<%= qr.bad ? 'errors' : 'flash' %>" role="status"><%= qr.notice %></div><% } %>
+  <% if (qr.added.length) { %>
+    <div class="flash result" role="status">
+      <strong><%= qr.added.length %> <%= qr.added.length === 1 ? 'boeking' : 'boekingen' %> in de wachtrij gezet</strong>
+      <ul class="result-list">
+        <% qr.added.forEach(a => { %><li><a href="<%= url('/bookings/' + encodeURIComponent(a.id) + '/guests') %>"><%= a.name %></a></li><% }) %>
+      </ul>
+      <a class="btn-contour small" href="<%= url('/siba/queue') %>">Naar de wachtrij</a>
+    </div>
+  <% } %>
+  <% if (qr.already && qr.already.length) { %>
+    <div class="flash result muted-flash" role="status"><%= qr.already.length %> <%= qr.already.length === 1 ? 'boeking stond' : 'boekingen stonden' %> al in de wachtrij: <%= qr.already.map(a => a.name).join(', ') %>.</div>
+  <% } %>
+  <% if (qr.failed.length) { %>
+    <div class="errors result" role="alert">
+      <strong><%= qr.failed.length %> <%= qr.failed.length === 1 ? 'boeking' : 'boekingen' %> niet toegevoegd</strong>
+      <ul class="result-list problems">
+        <% qr.failed.forEach(f => { %>
+          <li>
+            <div><a href="<%= url('/bookings/' + encodeURIComponent(f.id) + '/guests') %>"><%= f.name %></a><span class="why"><%= f.message %></span></div>
+            <%- include('queue-fix', { kind: f.kind, value: f.value, id: f.id, back: qr.back }) %>
+          </li>
+        <% }) %>
+      </ul>
+    </div>
+  <% } %>
+<% } %>

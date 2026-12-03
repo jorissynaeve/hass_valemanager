@@ -51,6 +51,7 @@ const NAV = [
 app.use((req, res, next) => {
   // Rood bolletje bij SIBA: boekingen die nog doorgestuurd moeten worden (alleen voor echte pagina's, niet voor assets)
   const toSend = bookings.toSend(bookings.all(), dates.today()).length;
+  res.locals.queueResult = require('./flash').get(req.query.r);
   res.locals.queueCount = Object.keys(store.queue()).length;
   res.locals.nav = NAV.map((n) => ({ ...n, badge: n.key === 'siba' ? toSend : 0 }));
   res.locals.current = req.path.split('/')[1] || 'home';

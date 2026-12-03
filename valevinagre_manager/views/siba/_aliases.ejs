@@ -1,0 +1,17 @@
+<%# locals: aliases ({ country: {...}, doctype: {...} }) %>
+<section class="card panel">
+  <h2>Eigen vertalingen</h2>
+  <p class="hint">Landen, nationaliteiten en documenttypes uit Smoobu die de add-on niet kent. Je voegt ze toe via de oplossing in de melding bij de wachtrij; hier kun je ze weer verwijderen.</p>
+  <% const rowsA = [['country', 'Land / nationaliteit'], ['doctype', 'Documenttype']].flatMap(([t, label]) => Object.entries(aliases[t]).map(([k, v]) => ({ t, label, k, v }))); %>
+  <% if (!rowsA.length) { %><p class="dash-empty">Nog geen eigen vertalingen.</p><% } else { %>
+    <table class="mini">
+      <thead><tr><th>Soort</th><th>Waarde uit Smoobu</th><th>SIBA-code</th><th></th></tr></thead>
+      <tbody>
+        <% rowsA.forEach(r => { %>
+          <tr><td><%= r.label %></td><td><%= r.k %></td><td><b><%= r.v %></b></td>
+            <td class="num"><form method="post" action="<%= url('/siba/alias/delete') %>" class="inline-form"><input type="hidden" name="type" value="<%= r.t %>"><input type="hidden" name="key" value="<%= r.k %>"><button class="link-btn danger" type="submit">Verwijderen</button></form></td></tr>
+        <% }) %>
+      </tbody>
+    </table>
+  <% } %>
+</section>

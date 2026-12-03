@@ -9,5 +9,6 @@
   <a href="<%= url('/bookings/' + encodeURIComponent(booking.id)) %>" class="<%= tab === 'details' ? 'active' : '' %>">Gegevens</a>
   <a href="<%= url('/bookings/' + encodeURIComponent(booking.id) + '/guests') %>" class="<%= tab === 'guests' ? 'active' : '' %>">Gasten (SIBA)</a>
 </nav>
+<%- include('../partials/queue-result') %>
 <% if (msg) { %><div class="flash" role="status"><%= msg %></div><% } %>
 <% if (locals.err) { %><div class="errors" role="alert"><p><%= err %></p></div><% } %>

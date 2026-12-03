@@ -60,6 +60,9 @@ const MAP = {
   AGO: ['ANGOLA', 'ANGOLAN'],
 };
 
+const store = require('../store');
+const { Problem } = require('./problem');
+
 const norm = (v) => String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().replace(/\s+/g, ' ').toUpperCase();
 
 const LOOKUP = new Map();
@@ -68,24 +71,53 @@ for (const [iso, aliases] of Object.entries(MAP)) {
   for (const a of aliases) LOOKUP.set(norm(a), iso);
 }
 
-class Unsupported extends Error {}
+// Eigen vertalingen die je zelf toevoegt (instellingen): { country: { 'DUTCH CITIZEN': 'NLD' }, doctype: { 'ID CARD': 'BI' } }
+const custom = (type) => store.settings().sibaAliases?.[type] || {};
 
 function toIso3(value, label) {
   const v = norm(value);
   if (!v) return '';
-  const iso = LOOKUP.get(v);
-  if (!iso) throw new Unsupported(`${label} “${String(value).trim()}” is nog niet bekend voor SIBA (voeg toe in src/siba/nationalities.js)`);
+  const iso = custom('country')[v] || LOOKUP.get(v);
+  if (!iso) throw new Problem(`${label} “${String(value).trim()}” is nog niet bekend voor SIBA`, 'country', String(value).trim());
   return iso;
 }
 
 // SIBA-documenttype. Alleen paspoort ("P") is bevestigd (de oude plugin stuurde altijd "P"); andere types bewust
-// niet raden: voeg ze toe zodra de juiste SIBA-code bekend is.
+// niet raden: voeg ze zelf toe zodra je de juiste SIBA-code zeker weet.
 const DOC_TYPES = { PASSPORT: 'P', PASPOORT: 'P', PASSEPORT: 'P', PASAPORTE: 'P' };
 
 function docType(value) {
-  const code = DOC_TYPES[norm(value)];
-  if (!code) throw new Unsupported(`Documenttype “${String(value || '').trim()}” is nog niet bekend voor SIBA (alleen paspoort is bevestigd; voeg toe in src/siba/nationalities.js)`);
+  const v = norm(value);
+  const code = custom('doctype')[v] || DOC_TYPES[v];
+  if (!code) throw new Problem(`Documenttype “${String(value || '').trim()}” is nog niet bekend voor SIBA (alleen paspoort is bevestigd)`, 'doctype', String(value || '').trim());
   return code;
 }
 
-module.exports = { toIso3, docType, Unsupported };
+// ---- eigen vertalingen beheren ----
+const KNOWN_CODES = Object.keys(MAP).sort();
+
+function addAlias(type, value, code) {
+  if (!['country', 'doctype'].includes(type)) throw new Error('Onbekend type');
+  const key = norm(value);
+  const c = String(code || '').trim().toUpperCase();
+  if (!key) throw new Error('Geen waarde');
+  if (type === 'country' && !/^[A-Z]{3}$/.test(c)) throw new Error('Een landcode bestaat uit 3 letters (ISO3, bv. NLD)');
+  if (type === 'doctype' && !/^[A-Z0-9]{1,4}$/.test(c)) throw new Error('Een documentcode is 1 tot 4 letters of cijfers');
+  const settings = store.settings();
+  const aliases = { country: {}, doctype: {}, ...(settings.sibaAliases || {}) };
+  aliases[type] = { ...aliases[type], [key]: c };
+  store.saveSettings({ ...settings, sibaAliases: aliases });
+}
+
+function removeAlias(type, key) {
+  const settings = store.settings();
+  const cur = settings.sibaAliases?.[type];
+  if (!cur || !(key in cur)) return;
+  const next = { ...cur };
+  delete next[key];
+  store.saveSettings({ ...settings, sibaAliases: { ...settings.sibaAliases, [type]: next } });
+}
+
+const aliases = () => ({ country: custom('country'), doctype: custom('doctype') });
+
+module.exports = { toIso3, docType, addAlias, removeAlias, aliases, KNOWN_CODES };

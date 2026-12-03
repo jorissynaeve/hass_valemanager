@@ -1,5 +1,6 @@
 <%- include('../partials/header') %>
 <%- include('_head') %>
+<%- include('../partials/queue-result') %>
 <% if (msg) { %><div class="flash" role="status"><%= msg %></div><% } %>
 <% if (err) { %><div class="errors" role="alert"><p><%= err %></p></div><% } %>
 
@@ -52,7 +53,11 @@
             </form>
           </div>
         </div>
-        <% if (!r.conversion.ok) { %><div class="errors" role="alert"><p><%= r.conversion.error %></p></div><% } %>
+        <% if (!r.conversion.ok) { %>
+          <div class="errors" role="alert"><p><%= r.conversion.error %></p>
+            <%- include('../partials/queue-fix', { kind: r.conversion.problem.kind, value: r.conversion.problem.value, id: r.id, back: '/siba/queue' }) %>
+          </div>
+        <% } %>
         <% r.conversion.warnings.forEach(w => { %><p class="hint warn-text">⚠ <%= w %></p><% }) %>
         <% if (r.conversion.ok) { %>
           <details class="queue-xml">

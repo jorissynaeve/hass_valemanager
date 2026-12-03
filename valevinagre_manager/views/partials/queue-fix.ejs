@@ -1,0 +1,33 @@
+<%# locals: kind, value, id, back (pagina om naar terug te keren). Toont een oplossing bij een probleem met een boeking. %>
+<% const bid = encodeURIComponent(id); const uid = String(id) + '-' + String(value || '').length; %>
+<div class="fix">
+<% if (kind === 'country') { %>
+  <form class="fix-form" method="post" action="<%= url('/siba/alias') %>">
+    <input type="hidden" name="type" value="country"><input type="hidden" name="value" value="<%= value %>">
+    <input type="hidden" name="id" value="<%= id %>"><input type="hidden" name="back" value="<%= back %>">
+    <label for="c-<%= uid %>">“<%= value %>” hoort bij land (ISO3-code)</label>
+    <input id="c-<%= uid %>" name="code" required maxlength="3" minlength="3" pattern="[A-Za-z]{3}" placeholder="bv. NLD" autocomplete="off" class="code-input">
+    <button class="btn small" type="submit">Opslaan en opnieuw proberen</button>
+  </form>
+<% } else if (kind === 'doctype') { %>
+  <form class="fix-form" method="post" action="<%= url('/siba/alias') %>">
+    <input type="hidden" name="type" value="doctype"><input type="hidden" name="value" value="<%= value %>">
+    <input type="hidden" name="id" value="<%= id %>"><input type="hidden" name="back" value="<%= back %>">
+    <label for="d-<%= uid %>">“<%= value %>” heeft SIBA-code</label>
+    <input id="d-<%= uid %>" name="code" required maxlength="4" pattern="[A-Za-z0-9]{1,4}" placeholder="bv. P" autocomplete="off" class="code-input">
+    <button class="btn small" type="submit">Opslaan en opnieuw proberen</button>
+    <span class="hint">Alleen invullen als je de juiste SIBA-code zeker weet.</span>
+  </form>
+<% } else if (kind === 'missing' || kind === 'incomplete') { %>
+  <form class="inline-form" method="post" action="<%= url('/bookings/' + bid + '/refresh-checkin') %>">
+    <button class="btn small" type="submit">Opnieuw ophalen uit Smoobu</button>
+  </form>
+  <a class="btn-contour small" href="<%= url('/bookings/' + bid + '/guests') %>">Gegevens bekijken</a>
+<% } else if (kind === 'date') { %>
+  <a class="btn-contour small" href="<%= url('/bookings/' + bid + '/guests') %>">Gegevens bekijken</a>
+<% } else if (kind === 'sent' || kind === 'skipped') { %>
+  <form class="inline-form" method="post" action="<%= url('/bookings/' + bid + '/sent') %>">
+    <input type="hidden" name="back" value="<%= back %>"><button class="btn-contour small" type="submit" name="action" value="clear">Weer openzetten</button>
+  </form>
+<% } %>
+</div>

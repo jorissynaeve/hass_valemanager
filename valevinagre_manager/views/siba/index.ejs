@@ -1,6 +1,7 @@
 <%- include('../partials/header') %>
 <%- include('_head') %>
 <% const MAX = ready ? 100 : 15; %>
+<%- include('../partials/queue-result') %>
 <% if (msg) { %><div class="flash" role="status"><%= msg %></div><% } %>
 <% if (err) { %><div class="errors" role="alert"><p><%= err %></p></div><% } %>
 
