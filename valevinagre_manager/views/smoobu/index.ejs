@@ -1,0 +1,81 @@
+<%- include('../partials/header', { autorefresh: job.running ? 3 : null }) %>
+<div class="page-head">
+  <div>
+    <h1>Smoobu</h1>
+    <p class="lead">De koppeling met Smoobu. Alleen lezen: er wordt niets in Smoobu gewijzigd.</p>
+  </div>
+</div>
+
+<% if (msg) { %><div class="flash" role="status"><%= msg %></div><% } %>
+<% if (err) { %><div class="errors" role="alert"><p><%= err %></p></div><% } %>
+
+<section class="card panel">
+  <div class="checkin-head">
+    <h2>1 · API: boekingen</h2>
+    <% if (!hasKey || !hasSecret) { %><span class="badge warn">Niet ingesteld</span>
+    <% } else if (cache.error) { %><span class="badge bad">Fout</span>
+    <% } else if (cache.fetchedAt) { %><span class="badge ok">Verbonden</span>
+    <% } else { %><span class="badge muted">Nog niet getest</span><% } %>
+  </div>
+  <p class="hint">
+    Maak in Smoobu onder <em>Instellingen → Geavanceerd → API-sleutels</em> een sleutel aan en klik op <em>Genereer secret</em>
+    (het secret zie je maar één keer; tweestapsverificatie is nodig). De oude enkelvoudige sleutel werkt sinds 31 oktober 2026 niet meer.
+  </p>
+  <form method="post" action="<%= url('/smoobu/api') %>" autocomplete="off">
+    <div class="field-row">
+      <div class="field">
+        <label for="apiKey">API-sleutel</label>
+        <input id="apiKey" name="apiKey" type="password" autocomplete="off" placeholder="<%= hasKey ? 'Opgeslagen (' + keyHint + ') — leeg laten om te behouden' : '' %>">
+      </div>
+      <div class="field">
+        <label for="apiSecret">API-secret</label>
+        <input id="apiSecret" name="apiSecret" type="password" autocomplete="off" placeholder="<%= hasSecret ? 'Opgeslagen — leeg laten om te behouden' : '' %>">
+      </div>
+    </div>
+    <div class="actions-row">
+      <button class="btn" type="submit">Opslaan en testen</button>
+    </div>
+  </form>
+  <% if (hasKey || hasSecret) { %>
+    <div class="actions-row">
+      <form method="post" action="<%= url('/smoobu/refresh') %>"><button class="btn-contour small" type="submit">Boekingen nu verversen</button></form>
+      <form method="post" action="<%= url('/smoobu/api/clear') %>" onsubmit="return confirm('API-sleutel en secret wissen?')"><button class="btn-danger small" type="submit">Gegevens wissen</button></form>
+    </div>
+  <% } %>
+  <p class="hint">
+    <% if (cache.fetchedAt) { %><%= cache.bookings.length %> boekingen · <%= cache.apartments.length %> accommodaties · bijgewerkt <%= fmtAgo(cache.fetchedAt) %>. Daarna elke 15 minuten automatisch.<% } else { %>Nog niets opgehaald.<% } %>
+  </p>
+  <% if (cache.error) { %><p class="warn-text"><%= cache.error %></p><% } %>
+</section>
+
+<section class="card panel">
+  <div class="checkin-head">
+    <h2>2 · Webapp: check-in-gegevens (SIBA)</h2>
+    <% if (webState.status === 'ok') { %><span class="badge ok">Ingelogd</span>
+    <% } else if (webState.status === 'expired') { %><span class="badge bad">Sessie verlopen</span>
+    <% } else if (webState.status === 'error') { %><span class="badge bad">Fout</span>
+    <% } else { %><span class="badge muted">Niet ingelogd</span><% } %>
+  </div>
+  <p class="hint">
+    De API geeft geen check-in-gegevens. Die lees ik uit de Smoobu-webapp met jouw ingelogde sessie.
+    Smoobu beveiligt het inloggen met reCAPTCHA, dus je logt zelf in, in een browser die je hier ziet. Je wachtwoord komt niet in deze add-on terecht;
+    alleen de sessie blijft bewaard. Als die verloopt, log je opnieuw in.
+  </p>
+  <% if (webState.status === 'expired' || webState.status === 'error') { %><p class="warn-text"><%= webState.message %></p><% } %>
+  <% if (webState.checkedAt) { %><p class="hint">Sessie laatst gecontroleerd <%= fmtAgo(webState.checkedAt) %>. <% if (webState.lastRefreshAt) { %>Check-ins opgehaald <%= fmtAgo(webState.lastRefreshAt) %> (<%= checkinCount %> met gegevens).<% } %></p><% } %>
+
+  <% if (job.running) { %>
+    <p><strong><%= job.message %></strong></p>
+    <div class="progress"><i style="width: <%= job.total ? Math.round(100 * job.done / job.total) : 5 %>%"></i></div>
+  <% } else if (job.finishedAt) { %>
+    <p class="hint">Laatste ronde: <%= job.message %></p>
+  <% } %>
+
+  <div class="actions-row">
+    <a class="btn <%= webState.status === 'ok' ? 'btn-contour' : '' %>" href="<%= url('/smoobu/login') %>"><%= webState.status === 'ok' ? 'Opnieuw inloggen' : 'Inloggen bij Smoobu' %></a>
+    <form method="post" action="<%= url('/smoobu/checkins') %>"><button class="btn" type="submit" <%= busy || webState.status !== 'ok' ? 'disabled' : '' %>>Check-in-gegevens ophalen</button></form>
+    <form method="post" action="<%= url('/smoobu/check') %>"><button class="btn-contour" type="submit" <%= busy ? 'disabled' : '' %>>Sessie controleren</button></form>
+  </div>
+  <p class="hint">“Ophalen” leest nieuwe boekingen en alle boekingen van de afgelopen week tot 90 dagen vooruit opnieuw. Eén boeking verversen kan op het tabblad <em>Gasten</em> van die boeking.</p>
+</section>
+<%- include('../partials/footer') %>

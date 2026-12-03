@@ -1,0 +1,80 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1>Boekingen</h1>
+    <p class="lead">Uit Smoobu, alleen lezen<% if (cache.fetchedAt) { %> · bijgewerkt <%= fmtAgo(cache.fetchedAt) %><% } %>.</p>
+  </div>
+</div>
+
+<% if (cache.error) { %><div class="errors" role="alert"><p>Laatste keer ophalen mislukt: <%= cache.error %> <a href="<%= url('/smoobu') %>">Naar Smoobu</a></p></div><% } %>
+
+<nav class="tabs scopes" aria-label="Periode">
+  <% Object.entries(scopes).forEach(([key, label]) => { %>
+    <a href="<%= url('/bookings?scope=' + key) %>" class="<%= !customPeriod && scope === key ? 'active' : '' %>"><%= label %></a>
+  <% }) %>
+</nav>
+
+<form class="card panel filters" method="get" action="<%= url('/bookings') %>">
+  <input type="hidden" name="scope" value="<%= scope %>">
+  <div class="field f-prop">
+    <label for="f_q">Zoeken</label>
+    <input id="f_q" name="q" type="search" value="<%= filter.q %>" placeholder="Naam, e-mail of boeking-id">
+  </div>
+  <div class="field f-prop">
+    <label for="f_property">Accommodatie</label>
+    <select id="f_property" name="property">
+      <option value="">Alle accommodaties</option>
+      <% apartments.forEach(a => { %><option value="<%= a.id %>" <%= filter.property === String(a.id) ? 'selected' : '' %>><%= a.name %></option><% }) %>
+    </select>
+  </div>
+  <div class="field"><label for="f_from">Van</label><input id="f_from" name="from" type="date" value="<%= filter.from %>"></div>
+  <div class="field"><label for="f_to">Tot en met</label><input id="f_to" name="to" type="date" value="<%= filter.to %>"></div>
+  <div class="filter-actions">
+    <button class="btn" type="submit">Filteren</button>
+    <a class="btn-contour" href="<%= url('/bookings') %>">Standaard</a>
+  </div>
+</form>
+
+<%
+  const totalNights = bookings.reduce((s, b) => s + b.nights, 0);
+%>
+<p class="summary">
+  <strong><%= bookings.length %> <%= bookings.length === 1 ? 'boeking' : 'boekingen' %></strong> · <%= totalNights %> nachten
+  <span class="hint">· <%= customPeriod ? 'eigen periode' : scopes[scope].toLowerCase() %></span>
+</p>
+
+<% if (!bookings.length) { %>
+  <div class="empty">
+    <h2>Geen boekingen gevonden</h2>
+    <p><%= cache.fetchedAt ? 'Pas het filter aan.' : 'Er zijn nog geen boekingen opgehaald. Stel de koppeling met Smoobu in.' %></p>
+    <a class="btn" href="<%= url('/smoobu') %>">Naar Smoobu</a>
+  </div>
+<% } else { %>
+  <div class="card table-card">
+    <table>
+      <thead>
+        <tr>
+          <th>Gast</th><th>Accommodatie</th>
+          <th class="meta">Aankomst</th><th class="meta">Vertrek</th>
+          <th class="meta hide-md">Nachten</th><th class="meta hide-md">Gasten</th>
+          <th class="meta">Check-in</th><th class="actions"></th>
+        </tr>
+      </thead>
+      <tbody>
+      <% bookings.forEach(b => { %>
+        <tr class="two">
+          <td class="name"><a href="<%= url('/bookings/' + encodeURIComponent(b.id)) %>"><%= b.guestName || 'Onbekende gast' %></a><% if (b.channel) { %><span class="sub"><%= b.channel %> · <%= b.id %></span><% } %></td>
+          <td class="meta strong full" data-label="Accommodatie"><%= b.apartment %></td>
+          <td class="meta" data-label="Aankomst"><%= fmtDate(b.arrival) %></td>
+          <td class="meta" data-label="Vertrek"><%= fmtDate(b.departure) %></td>
+          <td class="meta hide-md" data-label="Nachten"><%= b.nights %></td>
+          <td class="meta hide-md" data-label="Gasten"><%= b.guests %></td>
+          <td class="meta" data-label="Check-in"><%- include('../partials/checkin-badge', { c: b.checkin }) %></td>
+          <td class="actions"><a class="btn-contour small" href="<%= url('/bookings/' + encodeURIComponent(b.id) + '/guests') %>">Gasten</a></td>
+        </tr>
+      <% }) %>
+      </tbody>
+    </table>
+  </div>
+<% } %>
+<%- include('../partials/footer') %>

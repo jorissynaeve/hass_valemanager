@@ -1,0 +1,12 @@
+<div class="page-head">
+  <div>
+    <p class="crumb"><a href="<%= url('/bookings') %>">Alle boekingen</a></p>
+    <h1><%= booking.guestName || 'Boeking ' + booking.id %></h1>
+    <p class="lead"><%= booking.apartment %> · <%= fmtDate(booking.arrival) %> → <%= fmtDate(booking.departure) %> · Smoobu-id <code><%= booking.id %></code></p>
+  </div>
+</div>
+<nav class="tabs" aria-label="Boeking-onderdelen">
+  <a href="<%= url('/bookings/' + encodeURIComponent(booking.id)) %>" class="<%= tab === 'details' ? 'active' : '' %>">Gegevens</a>
+  <a href="<%= url('/bookings/' + encodeURIComponent(booking.id) + '/guests') %>" class="<%= tab === 'guests' ? 'active' : '' %>">Gasten (SIBA)</a>
+</nav>
+<% if (msg) { %><div class="flash" role="status"><%= msg %></div><% } %>

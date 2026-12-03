@@ -1,0 +1,61 @@
+<%- include('../partials/header', { autorefresh: job.running ? 3 : null }) %>
+<%- include('_head') %>
+
+<div class="checkin-head">
+  <p class="hint section-hint">
+    <%- include('../partials/checkin-badge', { c: booking.checkin }) %>
+    <% if (record && record.fetchedAt) { %> opgehaald <%= fmtAgo(record.fetchedAt) %><% } else { %> nog niet opgehaald<% } %>
+  </p>
+  <form method="post" action="<%= url('/bookings/' + encodeURIComponent(booking.id) + '/refresh-checkin') %>">
+    <button class="btn small" type="submit" <%= job.running || loggingIn ? 'disabled' : '' %>>Nu ophalen uit Smoobu</button>
+  </form>
+</div>
+
+<% if (job.running) { %>
+  <p class="hint"><%= job.message %></p>
+  <div class="progress"><i style="width: <%= job.total ? Math.round(100 * job.done / job.total) : 5 %>%"></i></div>
+<% } %>
+<% if (webState.status === 'expired') { %>
+  <div class="errors" role="alert"><p>De Smoobu-sessie is verlopen. <a href="<%= url('/smoobu/login') %>">Opnieuw inloggen</a></p></div>
+<% } else if (webState.status === 'unknown') { %>
+  <div class="errors" role="alert"><p>Nog niet ingelogd bij Smoobu: check-in-gegevens zijn niet op te halen. <a href="<%= url('/smoobu/login') %>">Inloggen</a></p></div>
+<% } %>
+<% if (record && record.error) { %><div class="errors" role="alert"><p>Laatste poging mislukt: <%= record.error %></p></div><% } %>
+
+<% if (!guests.length) { %>
+  <div class="empty">
+    <h2><%= record && record.status === 'nolink' ? 'Geen online check-in voor deze boeking' : record ? 'Nog niet ingevuld door de gast' : 'Nog niet opgehaald' %></h2>
+    <p><%= record && record.status === 'nolink' ? 'Smoobu heeft voor deze boeking geen check-in-link. Boekingen zonder e-mailadres krijgen er geen.' : record ? 'De gast heeft het online check-in-formulier nog niet ingevuld.' : 'Gebruik “Nu ophalen uit Smoobu”.' %></p>
+  </div>
+<% } %>
+
+<% guests.forEach((g, i) => { %>
+  <section class="card panel guest-card">
+    <div class="checkin-head">
+      <h2><%= i === 0 ? 'Hoofdgast' : 'Gast ' + (i + 1) %><% if (g.name) { %> <span class="hint">· <%= g.name %></span><% } %></h2>
+      <% if (!g.missing.length) { %>
+        <span class="badge ok">SIBA-gegevens compleet</span>
+      <% } else { %>
+        <span class="badge warn" title="Ontbreekt: <%= g.missing.join(', ') %>">SIBA: <%= g.missing.length %> <%= g.missing.length === 1 ? 'veld ontbreekt' : 'velden ontbreken' %></span>
+      <% } %>
+    </div>
+    <dl class="facts">
+      <% g.siba.forEach(f => { %><div><dt><%= f.label %></dt><dd><%= f.value || '—' %></dd></div><% }) %>
+    </dl>
+    <% if (g.other.length) { %>
+      <h3 class="dash-sub">Overige velden</h3>
+      <dl class="facts">
+        <% g.other.forEach(f => { %><div><dt><%= f.label %></dt><dd><%= f.value || '—' %></dd></div><% }) %>
+      </dl>
+    <% } %>
+  </section>
+<% }) %>
+
+<% if (record && record.raw) { %>
+  <details class="card panel">
+    <summary>Ruwe tekst uit Smoobu</summary>
+    <pre class="raw"><%= record.raw %></pre>
+  </details>
+<% } %>
+<p class="hint">Alleen lezen. Er wordt niets naar SIBA verstuurd.</p>
+<%- include('../partials/footer') %>

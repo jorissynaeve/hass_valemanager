@@ -1,0 +1,42 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <p class="crumb"><a href="<%= url('/smoobu') %>">Smoobu</a></p>
+    <h1>Inloggen bij Smoobu</h1>
+  </div>
+</div>
+<% if (err) { %><div class="errors" role="alert"><p><%= err %></p></div><% } %>
+
+<% if (!loggingIn) { %>
+  <section class="card panel">
+    <h2>Zo werkt het</h2>
+    <ol>
+      <li>Klik op <em>Browser starten</em>. Hier verschijnt een browservenster met de Smoobu-loginpagina.</li>
+      <li>Log in zoals je gewend bent en <strong>vink “Remember me” aan</strong>, anders verloopt de sessie meteen.</li>
+      <li>Zodra je het dashboard ziet, klik je op <em>Ik ben ingelogd</em>. De sessie wordt bewaard en de browser gaat dicht.</li>
+    </ol>
+    <p class="hint">Je wachtwoord gaat alleen naar Smoobu zelf; deze add-on bewaart het niet.</p>
+    <form method="post" action="<%= url('/smoobu/login/start') %>">
+      <div class="actions-row"><button class="btn" type="submit" <%= busy ? 'disabled' : '' %>>Browser starten</button></div>
+    </form>
+    <% if (busy) { %><p class="hint">De browser is nu in gebruik (<%= busy === 'refresh' ? 'check-ins ophalen' : 'controle' %>). Probeer het zo opnieuw.</p><% } %>
+  </section>
+<% } else { %>
+  <section class="card panel">
+    <p class="hint">Log hieronder in bij Smoobu. Klik daarna op <em>Ik ben ingelogd</em>. Het venster sluit vanzelf na 15 minuten.</p>
+    <div class="vnc-wrap"><div id="vnc" data-base="<%= base %>"></div></div>
+    <div class="vnc-tools">
+      <input id="vnc-text" type="text" autocomplete="off" aria-label="Tekst typen in de browser" placeholder="Typen lukt niet op je toestel? Typ of plak hier en klik op Versturen.">
+      <button class="btn-contour small" type="button" id="vnc-send">Versturen</button>
+      <button class="btn-contour small" type="button" id="vnc-tab">Tab</button>
+      <button class="btn-contour small" type="button" id="vnc-enter">Enter</button>
+    </div>
+    <p class="hint" id="vnc-status">Verbinden…</p>
+    <div class="actions-row">
+      <form method="post" action="<%= url('/smoobu/login/finish') %>"><button class="btn" type="submit">Ik ben ingelogd</button></form>
+      <form method="post" action="<%= url('/smoobu/login/cancel') %>"><button class="btn-contour" type="submit">Annuleren</button></form>
+    </div>
+  </section>
+  <script type="module" src="<%= url('/js/login.js') %>"></script>
+<% } %>
+<%- include('../partials/footer') %>

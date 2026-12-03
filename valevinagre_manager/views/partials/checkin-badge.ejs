@@ -1,0 +1,6 @@
+<%# locals: c (resultaat van summarize) %>
+<% if (c.state === 'ok') { %><span class="badge ok"><%= c.guests %> <%= c.guests === 1 ? 'gast' : 'gasten' %> compleet</span>
+<% } else if (c.state === 'partial') { %><span class="badge warn">Onvolledig (<%= c.complete %>/<%= c.guests %>)</span>
+<% } else if (c.state === 'empty') { %><span class="badge warn">Nog niet ingevuld</span>
+<% } else if (c.state === 'nolink') { %><span class="badge muted">Geen check-in</span>
+<% } else { %><span class="badge muted">Niet opgehaald</span><% } %>

@@ -1,0 +1,288 @@
+'use strict';
+
+// Smoobu-webapp via een bewaard Chromium-profiel (/data/chrome-profile). Nodig voor wat de officiële API niet geeft:
+// de check-in-gegevens (SIBA) van de gasten.
+//
+// Smoobu's login heeft reCAPTCHA/bot-detectie. Daarom loggen we niet zelf in: de gebruiker logt in een gewone,
+// niet-geautomatiseerde Chromium in (zichtbaar in de add-on via noVNC). Daarna hergebruiken we hetzelfde profiel headless.
+
+const fs = require('node:fs');
+const path = require('node:path');
+const net = require('node:net');
+const { spawn } = require('node:child_process');
+const { chromium } = require('playwright-core');
+const store = require('./store');
+const dates = require('./dates');
+const { parseCheckin } = require('./checkin');
+
+const BASE = 'https://login.smoobu.com';
+const CHROMIUM = process.env.CHROMIUM_PATH || '/usr/bin/chromium';
+const DISPLAY = ':99';
+const VNC_PORT = 5900;
+const SCREEN = { width: 1280, height: 800 };
+const CHROMIUM_ARGS = ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu', '--no-first-run', '--no-default-browser-check'];
+
+class SessionExpired extends Error {}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function setWeb(patch) {
+  store.saveWeb({ ...store.web(), ...patch });
+}
+
+function clearProfileLocks() {
+  // Het slot bevat de hostnaam van de container; die verandert bij elke herstart.
+  fs.mkdirSync(store.PROFILE_DIR, { recursive: true });
+  for (const n of ['SingletonLock', 'SingletonCookie', 'SingletonSocket']) fs.rmSync(path.join(store.PROFILE_DIR, n), { force: true });
+}
+
+// ---------------------------------------------------------------- één gebruiker van de browser tegelijk
+let busy = null; // 'login' | 'refresh' | 'check' | null
+
+// ---------------------------------------------------------------- headless sessie
+async function withPage(fn) {
+  clearProfileLocks();
+  const ctx = await chromium.launchPersistentContext(store.PROFILE_DIR, {
+    executablePath: CHROMIUM,
+    headless: true,
+    args: CHROMIUM_ARGS,
+    viewport: SCREEN,
+  });
+  try {
+    const page = ctx.pages()[0] || await ctx.newPage();
+    return await fn(page);
+  } finally {
+    await ctx.close().catch(() => {});
+  }
+}
+
+async function openBookings(page) {
+  await page.goto(`${BASE}/en/booking`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
+  if (page.url().includes('/login')) throw new SessionExpired('Smoobu-sessie verlopen: log opnieuw in.');
+  try {
+    await page.waitForSelector('#gtmLayer', { state: 'attached', timeout: 30_000 });
+  } catch (err) {
+    if (page.url().includes('/login')) throw new SessionExpired('Smoobu-sessie verlopen: log opnieuw in.');
+    throw err;
+  }
+  return page.getAttribute('#gtmLayer', 'data-user');
+}
+
+// fetch binnen de pagina: zelfde cookies en origin als de Smoobu-webapp zelf.
+async function pageFetch(page, url, asJson) {
+  try {
+    return await page.evaluate(async ([u, json]) => {
+      const r = await fetch(u, { headers: { Accept: json ? 'application/json' : '*/*' }, redirect: 'manual' });
+      if (r.type === 'opaqueredirect') throw new Error('SESSION_EXPIRED');
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return json ? r.json() : r.text();
+    }, [url, asJson]);
+  } catch (err) {
+    if (String(err.message).includes('SESSION_EXPIRED')) throw new SessionExpired('Smoobu-sessie verlopen: log opnieuw in.');
+    throw err;
+  }
+}
+
+// Alle (actieve) boekingen van de webapp: id -> { link, arrival, departure, name }
+async function webIndex(page, userId) {
+  const today = dates.today();
+  const params = new URLSearchParams({
+    'page[size]': '60', sort: '-createdAt',
+    'filter[arrivalDate][from]': dates.addDays(today, -730), 'filter[arrivalDate][to]': dates.addDays(today, 730),
+    'filter[departureDate][from]': dates.addDays(today, -730), 'filter[departureDate][to]': dates.addDays(today, 730),
+    'filter[includeIntersections]': 'true', 'filter[excludeMockedBookings]': 'true', 'filter[statuses][0]': '1',
+  });
+  const index = new Map();
+  let pageNo = 1;
+  let pages = 1;
+  while (pageNo <= pages) {
+    params.set('page[number]', String(pageNo));
+    const j = await pageFetch(page, `${BASE}/api/v2/users/${userId}/bookings?${params}`, true);
+    for (const b of j.data || []) {
+      const a = b.attributes || {};
+      index.set(String(b.id), {
+        link: a.onlineCheckIn || '',
+        arrival: String(a.arrivalDate || '').slice(0, 10),
+        departure: String(a.departureDate || '').slice(0, 10),
+        name: a.guestName || '',
+      });
+    }
+    pages = j.meta?.totalPages || 1;
+    pageNo += 1;
+  }
+  return index;
+}
+
+// '/pt/online-check-in/download-pdf/123' -> '/en/online-check-in/download-text/123'
+const textPath = (link) => link.replace(/^\/[a-z]{2}\//, '/en/').replace('/download-pdf/', '/download-text/');
+
+// ---------------------------------------------------------------- status en controle
+function check() {
+  if (busy) return Promise.resolve({ ok: false, message: `Bezig met ${busy === 'login' ? 'inloggen' : 'ophalen'}.` });
+  busy = 'check';
+  return withPage(async (page) => {
+    await openBookings(page);
+    setWeb({ status: 'ok', checkedAt: new Date().toISOString(), message: '' });
+    return { ok: true };
+  }).catch((err) => {
+    const expired = err instanceof SessionExpired;
+    setWeb({ status: expired ? 'expired' : 'error', checkedAt: new Date().toISOString(), message: err.message });
+    return { ok: false, expired, message: err.message };
+  }).finally(() => { busy = null; });
+}
+
+// ---------------------------------------------------------------- check-in-gegevens ophalen
+const job = { running: false, done: 0, total: 0, message: '', error: null, startedAt: null, finishedAt: null };
+
+// ids = lijst boeking-id's (één boeking verversen); zonder ids: alles wat nieuw of recent is.
+function refreshCheckins(ids = null) {
+  if (busy) return { started: false, message: busy === 'login' ? 'Er loopt een login; rond die eerst af.' : 'Er loopt al een ophaalronde.' };
+  busy = 'refresh';
+  Object.assign(job, { running: true, done: 0, total: 0, message: 'Browser starten…', error: null, startedAt: new Date().toISOString(), finishedAt: null });
+
+  (async () => {
+    try {
+      await withPage(async (page) => {
+        job.message = 'Verbinden met Smoobu…';
+        const userId = await openBookings(page);
+        job.message = 'Boekingenlijst ophalen…';
+        const index = await webIndex(page, userId);
+        const records = { ...store.checkins() };
+        const today = dates.today();
+        const recent = (e) => e.departure >= dates.addDays(today, -7) && e.arrival <= dates.addDays(today, 90);
+
+        const todo = [];
+        for (const [id, e] of index) {
+          if (ids && !ids.includes(id)) continue;
+          if (!e.link) {
+            records[id] = { ...(records[id] || {}), status: 'nolink', fetchedAt: new Date().toISOString(), arrival: e.arrival, departure: e.departure };
+          } else if (ids || !records[id] || records[id].status !== 'ok' || recent(e)) {
+            todo.push([id, e]);
+          }
+        }
+        for (const id of ids || []) {
+          if (!index.has(id)) records[id] = { status: 'nolink', fetchedAt: new Date().toISOString(), error: 'Boeking niet gevonden in de Smoobu-webapp.' };
+        }
+        job.total = todo.length;
+        let failed = 0;
+        for (const [id, e] of todo) {
+          job.message = `Check-in ophalen (${job.done + 1}/${todo.length})…`;
+          try {
+            const raw = await pageFetch(page, BASE + textPath(e.link), false);
+            const parsed = parseCheckin(raw);
+            records[id] = {
+              status: parsed.guests.length ? 'ok' : 'empty', fetchedAt: new Date().toISOString(),
+              arrival: parsed.arrival, departure: parsed.departure, guests: parsed.guests, raw, error: null,
+            };
+          } catch (err) {
+            if (err instanceof SessionExpired) throw err;
+            failed += 1;
+            records[id] = { ...(records[id] || {}), status: records[id]?.status || 'empty', error: err.message, fetchedAt: records[id]?.fetchedAt || null };
+          }
+          job.done += 1;
+          store.saveCheckins(records);
+        }
+        store.saveCheckins(records);
+        job.message = `Klaar: ${todo.length - failed} opgehaald${failed ? `, ${failed} mislukt` : ''}.`;
+      });
+      setWeb({ status: 'ok', checkedAt: new Date().toISOString(), message: '', lastRefreshAt: new Date().toISOString() });
+    } catch (err) {
+      const expired = err instanceof SessionExpired;
+      job.error = err.message;
+      job.message = expired ? 'Sessie verlopen: log opnieuw in.' : `Mislukt: ${err.message}`;
+      setWeb({ status: expired ? 'expired' : 'error', checkedAt: new Date().toISOString(), message: err.message });
+    } finally {
+      job.running = false;
+      job.finishedAt = new Date().toISOString();
+      busy = null;
+    }
+  })();
+
+  return { started: true };
+}
+
+// ---------------------------------------------------------------- login in een remote browser (noVNC)
+let login = null; // { procs: {xvfb, vnc, chrome}, startedAt, finishing }
+
+function waitFor(test, ms, step = 150) {
+  return (async () => {
+    for (let t = 0; t < ms; t += step) { if (await test()) return true; await sleep(step); }
+    return false;
+  })();
+}
+
+const portOpen = (port) => new Promise((resolve) => {
+  const s = net.connect(port, '127.0.0.1');
+  s.once('connect', () => { s.destroy(); resolve(true); });
+  s.once('error', () => resolve(false));
+});
+
+function stopProc(p, signal = 'SIGTERM', timeout = 8000) {
+  return new Promise((resolve) => {
+    if (!p || p.exitCode !== null || p.signalCode) return resolve();
+    const t = setTimeout(() => p.kill('SIGKILL'), timeout);
+    p.once('exit', () => { clearTimeout(t); resolve(); });
+    p.kill(signal);
+  });
+}
+
+async function startLogin() {
+  if (login) return { started: true };
+  if (busy) return { started: false, message: 'Er loopt al een ander proces met de browser.' };
+  busy = 'login';
+  try {
+    clearProfileLocks();
+    const env = { ...process.env, DISPLAY };
+    const stdio = ['ignore', 'ignore', 'inherit'];
+    const xvfb = spawn('Xvfb', [DISPLAY, '-screen', '0', `${SCREEN.width}x${SCREEN.height}x24`, '-nolisten', 'tcp'], { stdio });
+    if (!await waitFor(() => fs.existsSync('/tmp/.X11-unix/X99'), 8000)) throw new Error('Xvfb start niet.');
+    // x11vnc luistert alleen op 127.0.0.1; de buitenwereld bereikt het enkel via onze websocket-brug (achter ingress).
+    const vnc = spawn('x11vnc', ['-display', DISPLAY, '-rfbport', String(VNC_PORT), '-localhost', '-nopw', '-forever', '-shared', '-noxdamage', '-quiet'], { stdio });
+    if (!await waitFor(() => portOpen(VNC_PORT), 8000)) throw new Error('x11vnc start niet.');
+    // Gewone Chromium, bewust zonder Playwright/CDP: zo ziet reCAPTCHA geen automatisering.
+    const chrome = spawn(CHROMIUM, [
+      ...CHROMIUM_ARGS, `--user-data-dir=${store.PROFILE_DIR}`, `--window-size=${SCREEN.width},${SCREEN.height}`,
+      '--window-position=0,0', '--start-maximized', '--lang=en', '--test-type', `${BASE}/en/login`,
+    ], { env, stdio: ['ignore', 'ignore', 'ignore'] });
+    login = { procs: { xvfb, vnc, chrome }, startedAt: new Date().toISOString(), finishing: false };
+    chrome.once('exit', () => { if (login && !login.finishing) finishLogin().catch(() => {}); });
+    // vergeten venster: na 15 min vanzelf afsluiten
+    login.timer = setTimeout(() => { if (login && !login.finishing) finishLogin().catch(() => {}); }, 15 * 60_000);
+    return { started: true };
+  } catch (err) {
+    await teardownLogin();
+    return { started: false, message: err.message };
+  }
+}
+
+async function teardownLogin() {
+  if (login) {
+    clearTimeout(login.timer);
+    login.finishing = true;
+    await stopProc(login.procs.chrome);   // SIGTERM: Chromium schrijft zijn cookies weg
+    await stopProc(login.procs.vnc);
+    await stopProc(login.procs.xvfb);
+  }
+  login = null;
+  if (busy === 'login') busy = null;
+}
+
+// Browser afsluiten (cookies bewaren) en controleren of de sessie werkt.
+async function finishLogin() {
+  if (!login) return check();
+  await teardownLogin();
+  return check();
+}
+
+async function cancelLogin() {
+  await teardownLogin();
+}
+
+module.exports = {
+  SessionExpired, VNC_PORT,
+  check, refreshCheckins, job,
+  startLogin, finishLogin, cancelLogin,
+  isLoggingIn: () => !!login && !login.finishing,
+  isBusy: () => busy,
+  // Voor de beheer-UI: kan de browser momenteel gebruikt worden?
+};

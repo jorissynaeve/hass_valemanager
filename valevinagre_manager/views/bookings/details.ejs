@@ -1,0 +1,29 @@
+<%- include('../partials/header') %>
+<%- include('_head') %>
+<% const dash = (v) => v || '—'; %>
+<section class="card panel">
+  <dl class="facts">
+    <div><dt>Smoobu-id</dt><dd><code><%= booking.id %></code></dd></div>
+    <div><dt>Kanaal</dt><dd><%= dash(booking.channel) %><% if (booking.reference) { %><span class="sub">Referentie <%= booking.reference %></span><% } %></dd></div>
+    <div><dt>Accommodatie</dt><dd><%= dash(booking.apartment) %></dd></div>
+    <div><dt>Aankomst</dt><dd><%= fmtDate(booking.arrival, { weekday: true }) %><% if (booking.checkIn) { %><span class="sub">vanaf <%= booking.checkIn %></span><% } %></dd></div>
+    <div><dt>Vertrek</dt><dd><%= fmtDate(booking.departure, { weekday: true }) %><% if (booking.checkOut) { %><span class="sub">voor <%= booking.checkOut %></span><% } %></dd></div>
+    <div><dt>Nachten</dt><dd><%= booking.nights %></dd></div>
+    <div><dt>Gasten</dt><dd><%= booking.adults %> <%= booking.adults === 1 ? 'volwassene' : 'volwassenen' %><% if (booking.children) { %> · <%= booking.children %> <%= booking.children === 1 ? 'kind' : 'kinderen' %><% } %></dd></div>
+    <div><dt>E-mail</dt><dd><% if (booking.email) { %><a href="mailto:<%= booking.email %>"><%= booking.email %></a><% } else { %>—<% } %></dd></div>
+    <div><dt>Telefoon</dt><dd><% if (booking.phone) { %><a href="tel:<%= booking.phone.replace(/[^\d+]/g, '') %>"><%= booking.phone %></a><% } else { %>—<% } %></dd></div>
+    <div><dt>Taal</dt><dd><%= dash(booking.language) %></dd></div>
+    <div><dt>Prijs</dt><dd><%= booking.price != null ? fmtMoney(booking.price) : '—' %><% if (booking.pricePaid) { %><span class="sub">Betaald: <%= booking.pricePaid %></span><% } %></dd></div>
+    <div><dt>Aangemaakt</dt><dd><%= dash(booking.createdAt) %></dd></div>
+    <% if (booking.notice) { %><div class="wide"><dt>Notitie</dt><dd><span class="sub pre"><%= booking.notice %></span></dd></div><% } %>
+  </dl>
+</section>
+<section class="card panel">
+  <div class="checkin-head">
+    <h2>Online check-in</h2>
+    <%- include('../partials/checkin-badge', { c: booking.checkin }) %>
+  </div>
+  <p class="hint"><a href="<%= url('/bookings/' + encodeURIComponent(booking.id) + '/guests') %>">Gastgegevens bekijken</a></p>
+  <% if (booking.guestAppUrl) { %><p class="hint">Gastenapp: <a href="<%= booking.guestAppUrl %>" target="_blank" rel="noopener noreferrer"><%= booking.guestAppUrl %></a></p><% } %>
+</section>
+<%- include('../partials/footer') %>

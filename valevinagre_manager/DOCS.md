@@ -1,0 +1,23 @@
+# Vale Vinagre Manager
+
+Home Assistant-add-on met de layout van de channel-manager, een lijst van alle boekingen (verleden en toekomst)
+en de SIBA-gegevens die gasten tijdens de online check-in invulden. **Alleen lezen**: er wordt niets in Smoobu gewijzigd
+en niets naar SIBA verstuurd.
+
+## Installeren (Home Assistant OS)
+1. Zet de map `valevinagre_manager` in de map `addons` van Home Assistant (bv. via de *Samba share*-add-on: `\homeassistant\addons`).
+2. *Instellingen → Add-ons → Add-on store → ⋮ → Controleren op updates*. Onder *Lokale add-ons* verschijnt **Vale Vinagre Manager**.
+3. Installeren (de eerste build duurt enkele minuten: er zit een Chromium in), starten, en *Weergeven in zijbalk* aanzetten.
+
+## Instellen (in de add-on zelf, menu *Smoobu*)
+1. **API (boekingen):** maak in Smoobu onder *Instellingen → Geavanceerd → API-sleutels* een sleutel + secret aan en vul ze in.
+   Sinds 31 oktober 2026 werkt de oude enkelvoudige sleutel niet meer; verzoeken worden nu met HMAC ondertekend.
+2. **Webapp (check-in-gegevens):** klik *Inloggen bij Smoobu*. Er verschijnt een browser in de pagina (noVNC). Log in, vink *Remember me* aan
+   en klik *Ik ben ingelogd*. Smoobu's reCAPTCHA maakt automatisch inloggen onmogelijk; je wachtwoord wordt niet bewaard, alleen de sessie.
+   Verloopt de sessie, dan toont de add-on dat en log je opnieuw in.
+3. Klik *Check-in-gegevens ophalen*.
+
+## Gegevens
+Alles staat in de `/data`-map van de add-on (`settings.json`, `bookings.json`, `checkins.json`, `chrome-profile/`). Dat zijn persoonsgegevens
+van gasten en een Smoobu-sessie: neem deze map niet mee in een gedeelde back-up zonder dat te willen.
+De add-on heeft geen eigen poort; hij is alleen bereikbaar via het Home Assistant-paneel (ingress).

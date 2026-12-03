@@ -1,0 +1,18 @@
+name: Vale Vinagre Manager
+version: "0.1.0"
+slug: valevinagre_manager
+description: Boekingen en SIBA-gegevens van Vale Vinagre, gelezen uit Smoobu
+url: https://valevinagre.eu
+arch:
+  - amd64
+  - aarch64
+init: false
+startup: application
+boot: auto
+ingress: true
+ingress_port: 8099
+panel_icon: mdi:home-city
+panel_title: Vale Vinagre
+# Geen 'ports': de add-on is alleen bereikbaar via het Home Assistant-paneel (ingress).
+options: {}
+schema: {}

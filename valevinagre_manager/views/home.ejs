@@ -1,0 +1,118 @@
+<%- include('partials/header', { autorefresh: job.running ? 4 : null }) %>
+<%
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  const dayLabel = (d) => d === today ? 'Vandaag' : fmtDate(d, { weekday: true }).replace(/ \d{4}$/, '');
+  const MAX = 8;
+%>
+<div class="page-head">
+  <div>
+    <h1>Overzicht</h1>
+    <p class="lead"><%= fmtDate(today, { weekday: true }) %></p>
+  </div>
+  <a class="btn" href="<%= url('/bookings') %>">Alle boekingen</a>
+</div>
+
+<% if (!hasApiKey) { %>
+  <div class="errors" role="alert"><p>Er is nog geen Smoobu API-sleutel ingesteld. <a href="<%= url('/smoobu') %>">Nu instellen</a></p></div>
+<% } else if (cache.error) { %>
+  <div class="errors" role="alert"><p>Boekingen ophalen mislukt: <%= cache.error %> <a href="<%= url('/smoobu') %>">Naar Smoobu</a></p></div>
+<% } %>
+<% if (webState.status === 'expired') { %>
+  <div class="errors" role="alert"><p>De Smoobu-sessie is verlopen, daardoor kunnen geen check-in-gegevens meer opgehaald worden. <a href="<%= url('/smoobu/login') %>">Opnieuw inloggen</a></p></div>
+<% } %>
+
+<nav class="tiles dash-tiles" aria-label="Samenvatting">
+  <a class="card tile" href="<%= url('/bookings') %>"><span>Komende boekingen</span><b><%= upcoming %></b></a>
+  <a class="card tile" href="#week"><span>Aankomst · vertrek (7 d)</span><b><%= arrivals.length %> · <%= departures.length %></b></a>
+  <a class="card tile <%= followUp.length ? 'attention' : '' %>" href="#checkin"><span>Check-in open (14 d)</span><b><%= followUp.length %></b></a>
+  <a class="card tile" href="#staying"><span>Nu in huis</span><b><%= staying.length %></b></a>
+</nav>
+
+<div class="dash">
+  <section class="card panel" id="week">
+    <h2>Komende week</h2>
+    <p class="hint">Vandaag tot en met <%= fmtDate(until) %>.</p>
+    <% [['Aankomsten', arrivals, 'arrival'], ['Vertrekken', departures, 'departure']].forEach(([label, rows, field]) => { %>
+      <h3 class="dash-sub"><%= label %> <span class="hint"><%= rows.length %></span></h3>
+      <% if (!rows.length) { %>
+        <p class="dash-empty">Geen <%= label.toLowerCase() %>.</p>
+      <% } else { %>
+        <ul class="dash-list">
+          <% rows.forEach(b => { %>
+            <li>
+              <span class="dash-day"><%= dayLabel(b[field]) %></span>
+              <div class="dash-grow">
+                <a class="dash-title" href="<%= url('/bookings/' + encodeURIComponent(b.id)) %>"><%= b.apartment %></a>
+                <span class="sub"><%= b.guestName %> · <%= plural(b.guests, 'gast', 'gasten') %><% if (field === 'arrival' && b.checkIn) { %> · vanaf <%= b.checkIn %><% } %><% if (field === 'departure' && b.checkOut) { %> · voor <%= b.checkOut %><% } %></span>
+              </div>
+              <% if (field === 'arrival') { %><%- include('partials/checkin-badge', { c: b.checkin }) %><% } %>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+    <% }) %>
+  </section>
+
+  <section class="card panel" id="checkin">
+    <h2>Check-in opvolgen</h2>
+    <p class="hint">Aankomsten binnen 14 dagen waarvan de SIBA-gegevens nog niet compleet zijn.</p>
+    <% if (!followUp.length) { %>
+      <p class="dash-empty">Alles is binnen.</p>
+    <% } else { %>
+      <ul class="dash-list">
+        <% followUp.slice(0, MAX).forEach(b => { %>
+          <li>
+            <span class="dash-day"><%= dayLabel(b.arrival) %></span>
+            <div class="dash-grow">
+              <a class="dash-title" href="<%= url('/bookings/' + encodeURIComponent(b.id) + '/guests') %>"><%= b.guestName %></a>
+              <span class="sub"><%= b.apartment %></span>
+            </div>
+            <%- include('partials/checkin-badge', { c: b.checkin }) %>
+          </li>
+        <% }) %>
+      </ul>
+      <% if (followUp.length > MAX) { %><p class="dash-note">En nog <%= followUp.length - MAX %> meer.</p><% } %>
+    <% } %>
+  </section>
+
+  <section class="card panel" id="status">
+    <h2>Koppeling met Smoobu</h2>
+    <div class="status-row">
+      <div><strong>API (boekingen)</strong><span class="sub"><%= cache.fetchedAt ? `${cache.bookings.length} boekingen · ${fmtAgo(cache.fetchedAt)}` : 'nog niet opgehaald' %></span></div>
+      <% if (!hasApiKey) { %><span class="badge warn">Niet ingesteld</span>
+      <% } else if (cache.error) { %><span class="badge bad">Fout</span>
+      <% } else { %><span class="badge ok">Verbonden</span><% } %>
+    </div>
+    <div class="status-row">
+      <div><strong>Webapp (check-in-gegevens)</strong><span class="sub"><%= webState.lastRefreshAt ? `laatst opgehaald ${fmtAgo(webState.lastRefreshAt)}` : 'nog niet opgehaald' %></span></div>
+      <% if (webState.status === 'ok') { %><span class="badge ok">Ingelogd</span>
+      <% } else if (webState.status === 'expired') { %><span class="badge bad">Sessie verlopen</span>
+      <% } else if (webState.status === 'error') { %><span class="badge bad">Fout</span>
+      <% } else { %><span class="badge muted">Niet ingelogd</span><% } %>
+    </div>
+    <% if (job.running) { %>
+      <p class="hint"><%= job.message %></p>
+      <div class="progress"><i style="width: <%= job.total ? Math.round(100 * job.done / job.total) : 5 %>%"></i></div>
+    <% } %>
+    <div class="actions-row"><a class="btn-contour small" href="<%= url('/smoobu') %>">Beheren</a></div>
+  </section>
+
+  <section class="card panel" id="staying">
+    <h2>Nu in huis</h2>
+    <% if (!staying.length) { %>
+      <p class="dash-empty">Op dit moment geen gasten.</p>
+    <% } else { %>
+      <ul class="dash-list">
+        <% staying.forEach(b => { %>
+          <li>
+            <div class="dash-grow">
+              <a class="dash-title" href="<%= url('/bookings/' + encodeURIComponent(b.id)) %>"><%= b.apartment %></a>
+              <span class="sub"><%= b.guestName %> · tot <%= fmtDate(b.departure) %></span>
+            </div>
+          </li>
+        <% }) %>
+      </ul>
+    <% } %>
+  </section>
+</div>
+<%- include('partials/footer') %>

@@ -1,0 +1,19 @@
+{
+  "name": "valevinagre-manager",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Home Assistant add-on: boekingen en SIBA-gegevens uit Smoobu (alleen lezen)",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js"
+  },
+  "engines": { "node": ">=24" },
+  "dependencies": {
+    "@novnc/novnc": "^1.5.0",
+    "ejs": "^3.1.10",
+    "express": "^4.21.2",
+    "playwright-core": "^1.49.0",
+    "ws": "^8.18.0"
+  }
+}
