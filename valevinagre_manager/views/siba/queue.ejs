@@ -26,7 +26,7 @@
 <% if (!rows.length) { %>
   <div class="empty">
     <h2>De wachtrij is leeg</h2>
-    <p>Kies bij <a href="<%= url('/siba?ready=1#open') %>">Nog door te sturen</a> de boekingen met een compleet check-in en zet ze in de wachtrij.</p>
+    <p>Kies bij <a href="<%= url('/siba#klaar') %>">Klaar voor de wachtrij</a> de boekingen met een compleet check-in en zet ze in de wachtrij.</p>
   </div>
 <% } else { %>
   <% if (okCount < rows.length) { %>

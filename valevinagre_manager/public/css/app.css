@@ -707,3 +707,7 @@ input.pick, #pickall { width: 1.15rem; height: 1.15rem; accent-color: var(--acce
 .fix-fields .hint, .fix-fields button { grid-column: 1 / -1; justify-self: start; }
 .edited { display: inline-block; margin-left: .4rem; font-size: .75rem; font-weight: 700; color: #25507b; background: #2a5a8a1a; border-radius: 999px; padding: .05rem .5rem; }
 .group-title { display: block; }
+
+.dash-tiles .tile.warn { border-color: #d9a441; box-shadow: inset 0 3px 0 #d9a441, var(--shadow); }
+.breakdown { margin: .2rem 0 .4rem; display: flex; flex-wrap: wrap; gap: .4rem; }
+.sect { margin-bottom: clamp(1rem, 3vw, 1.75rem); }

@@ -24,7 +24,7 @@ De add-on heeft geen eigen poort; hij is alleen bereikbaar via het Home Assistan
 
 ## Menu SIBA: doorgestuurd bijhouden
 De add-on houdt zelf bij welke boekingen bij SIBA zijn ingediend (`/data/sent.json`, met automatische kopie `sent.bak.json`).
-- **SIBA → Overzicht:** statistieken (nog door te sturen, daarvan check-in compleet, doorgestuurd, overgeslagen), de lijst met wat nog door te sturen is en een overzicht per maand.
+- **SIBA → Overzicht:** statistieken (klaar voor wachtrij, check-in onvolledig, in wachtrij, doorgestuurd, overgeslagen) en twee lijsten: **Klaar voor de wachtrij** (check-in compleet, met vinkjes) en **Check-in nog niet compleet** (om op te volgen, met de reden: deels ingevuld, nog niet ingevuld, geen check-in-link of nog niet opgehaald, en een knop om ze allemaal opnieuw uit Smoobu op te halen). Wat al in de wachtrij staat valt uit beide lijsten en staat onder *Wachtrij*. Daaronder een overzicht per maand.
 - **SIBA → Config:** een bestaande lijst id's **eenmalig plakken** (overnemen), een datum **Tellen vanaf** voor oude boekingen, en een **back-up** als bestand.
 - Per boeking (tab *Gegevens* of *Gasten*, of op het SIBA-overzicht): **Doorgestuurd**, **Overslaan** (niet nodig, bv. eigenaar of test) of **Weer openzetten**. Na een klik blijf je op dezelfde pagina.
 - Een rood bolletje bij *SIBA* in het menu toont hoeveel boekingen nog door te sturen zijn. Het SIBA-overzicht toont alle boekingen met aankomst tot en met vandaag die nog niet doorgestuurd of overgeslagen zijn. In de lijst *Boekingen* filter je op SIBA-status.

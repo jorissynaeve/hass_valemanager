@@ -10,6 +10,7 @@ const dates = require('../dates');
 const bookings = require('../bookings');
 const sent = require('../sent');
 const queue = require('../queue');
+const web = require('../web');
 const { backTarget } = require('../back');
 const { convert, sibaDate, suggestDate } = require('../siba/builder');
 const overrides = require('../overrides');
@@ -23,9 +24,11 @@ router.get('/', (req, res) => {
   const sibaFrom = store.settings().sibaFrom || '';
   const list = bookings.all();
   const open = bookings.toSend(list, today);
-  const ready = req.query.ready === '1';
   const all = req.query.all === '1';
-  const shown = ready ? open.filter((b) => b.checkin.state === 'ok') : open;
+  // Wat al in de wachtrij staat valt hier weg (staat onder Wachtrij); de rest in 'klaar' en 'onvolledig'
+  const todo = open.filter((b) => !b.queued);
+  const klaar = todo.filter((b) => b.checkin.state === 'ok');
+  const onvolledig = todo.filter((b) => b.checkin.state !== 'ok');
   const marks = store.sent();
 
   // Per aankomstmaand (alleen boekingen die al begonnen zijn en meetellen), laatste 12 maanden met boekingen
@@ -48,7 +51,7 @@ router.get('/', (req, res) => {
 
   res.render('siba/index', {
     title: 'SIBA', tab: 'overview', today, sibaFrom,
-    open, shown, ready, all, queueable: open.filter((b) => b.checkin.state === 'ok' && !b.queued).length, openReady: open.filter((b) => b.checkin.state === 'ok').length,
+    klaar, onvolledig, all, job: web.job,
     sentCount: sentIds.length,
     queued: queue.count(),
     msg: String(req.query.msg || ''), err: String(req.query.err || ''),
@@ -102,6 +105,13 @@ router.post('/queue/add', (req, res) => {
   const back = backTarget(req.body.back, '/siba');
   if (!ids.length) return res.redirect(withResult(req, back, { ...EMPTY(), notice: 'Selecteer eerst een of meer boekingen.', bad: true }));
   return res.redirect(withResult(req, back, queue.add(ids)));
+});
+
+// Het check-in van alle open boekingen met een onvolledig check-in opnieuw ophalen uit Smoobu (op de achtergrond)
+router.post('/refresh-incomplete', (req, res) => {
+  const ids = bookings.toSend(bookings.all(), dates.today()).filter((b) => !b.queued && b.checkin.state !== 'ok').map((b) => b.id);
+  const r = ids.length ? web.refreshCheckins(ids) : { started: false, message: 'Niets op te halen.' };
+  res.redirect(`${req.base}/siba?msg=${encodeURIComponent(r.started ? `Ophalen gestart voor ${ids.length} boekingen.` : r.message)}#onvolledig`);
 });
 
 // Alle boekingen die nog door te sturen zijn, een compleet check-in hebben en nog niet in de wachtrij staan

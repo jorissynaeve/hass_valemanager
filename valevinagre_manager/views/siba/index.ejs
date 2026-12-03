@@ -1,13 +1,13 @@
-<%- include('../partials/header') %>
+<%- include('../partials/header', { autorefresh: job.running ? 3 : null }) %>
 <%- include('_head') %>
-<% const MAX = all ? Infinity : (ready ? 100 : 15); const self = '/siba' + (ready ? '?ready=1' : '') + (all ? (ready ? '&' : '?') + 'all=1' : ''); const more = '/siba?' + (ready ? 'ready=1&' : '') + 'all=1#open'; %>
+<% const MAX = all ? Infinity : 15; const self = '/siba' + (all ? '?all=1' : ''); const more = '/siba?all=1'; %>
 <%- include('../partials/queue-result') %>
 <% if (msg) { %><div class="flash" role="status"><%= msg %></div><% } %>
 <% if (err) { %><div class="errors" role="alert"><p><%= err %></p></div><% } %>
 
 <nav class="tiles dash-tiles" aria-label="Samenvatting">
-  <a class="card tile <%= open.length ? 'attention' : '' %>" href="<%= url('/siba#open') %>"><span>Nog door te sturen</span><b><%= open.length %></b></a>
-  <a class="card tile" href="<%= url('/siba?ready=1#open') %>"><span>Daarvan check-in compleet</span><b><%= openReady %></b></a>
+  <a class="card tile <%= klaar.length ? 'attention' : '' %>" href="<%= url('/siba#klaar') %>"><span>Klaar voor wachtrij</span><b><%= klaar.length %></b></a>
+  <a class="card tile <%= onvolledig.length ? 'warn' : '' %>" href="<%= url('/siba#onvolledig') %>"><span>Check-in onvolledig</span><b><%= onvolledig.length %></b></a>
   <a class="card tile" href="<%= url('/siba/queue') %>"><span>In wachtrij</span><b><%= queued %></b></a>
   <a class="card tile" href="<%= url('/bookings?scope=all&siba=sent') %>"><span>Doorgestuurd</span><b><%= sentCount %></b></a>
   <a class="card tile" href="<%= url('/bookings?scope=all&siba=skipped') %>"><span>Overgeslagen</span><b><%= skippedCount %></b></a>
@@ -19,64 +19,96 @@
   </div>
 <% } %>
 
-<div class="dash">
-  <section class="card panel" id="open">
-    <h2>Nog door te sturen</h2>
-    <p class="hint">Aankomst tot en met vandaag, nog geen markering.<% if (sibaFrom) { %> Geteld vanaf <%= fmtDate(sibaFrom) %>.<% } %></p>
-    <% if (ready) { %><p class="hint"><span class="badge ok">Alleen check-in compleet</span> <a href="<%= url('/siba#open') %>">Toon alle <%= open.length %></a></p><% } %>
-    <% const selectable = shown.slice(0, MAX).filter(b => b.checkin.state === 'ok' && !b.queued); %>
-    <% if (selectable.length || queueable) { %>
-      <form id="queueform" class="queue-bar" method="post" action="<%= url('/siba/queue/add') %>">
-        <input type="hidden" name="back" value="<%= self %>">
-        <label class="check"><input type="checkbox" id="pickall"> Alles selecteren</label>
-        <button class="btn small queue-btn" type="submit">Geselecteerde in wachtrij zetten</button>
-        <% if (queueable > selectable.length) { %><button class="btn-contour small" type="submit" formaction="<%= url('/siba/queue/add-all') %>" formnovalidate>Alle <%= queueable %> met compleet check-in in wachtrij zetten</button><% } %>
-        <span class="hint">Alleen boekingen met een compleet check-in kunnen in de wachtrij.</span>
+<section class="card panel sect" id="klaar">
+  <h2>Klaar voor de wachtrij</h2>
+  <p class="hint">Check-in compleet, nog niet doorgestuurd en nog niet in de wachtrij. Wat al in de wachtrij staat vind je onder <a href="<%= url('/siba/queue') %>">Wachtrij</a>.<% if (sibaFrom) { %> Geteld vanaf <%= fmtDate(sibaFrom) %>.<% } %></p>
+  <% if (klaar.length) { %>
+    <form id="queueform" class="queue-bar" method="post" action="<%= url('/siba/queue/add') %>">
+      <input type="hidden" name="back" value="<%= self %>">
+      <label class="check"><input type="checkbox" id="pickall"> Alles selecteren</label>
+      <button class="btn small queue-btn" type="submit">Geselecteerde in wachtrij zetten</button>
+      <% if (klaar.length > MAX) { %><button class="btn-contour small" type="submit" formaction="<%= url('/siba/queue/add-all') %>" formnovalidate>Alle <%= klaar.length %> in wachtrij zetten</button><% } %>
+    </form>
+    <ul class="dash-list">
+      <% klaar.slice(0, MAX).forEach(b => { %>
+        <li>
+          <input class="pick" type="checkbox" name="ids" value="<%= b.id %>" form="queueform" aria-label="Selecteer <%= b.guestName || b.id %>">
+          <span class="dash-day"><%= fmtDate(b.arrival) %></span>
+          <div class="dash-grow">
+            <a class="dash-title" href="<%= url('/bookings/' + encodeURIComponent(b.id) + '/guests') %>"><%= b.guestName || 'Onbekende gast' %></a>
+            <span class="sub"><%= b.apartment %> · <%- include('../partials/checkin-badge', { c: b.checkin }) %></span>
+          </div>
+          <%- include('../partials/sent-actions', { b, back: self, compact: true }) %>
+        </li>
+      <% }) %>
+    </ul>
+    <% if (klaar.length > MAX) { %><p class="dash-note">En nog <%= klaar.length - MAX %> meer. <a href="<%= url(more + '#klaar') %>">Alles tonen</a> om ze te selecteren.</p><% } %>
+  <% } else { %>
+    <p class="dash-empty"><%= queued ? 'Alles met een compleet check-in staat in de wachtrij.' : 'Geen boekingen met een compleet check-in die nog open staan.' %></p>
+  <% } %>
+</section>
+
+<section class="card panel sect" id="onvolledig">
+  <div class="checkin-head">
+    <div>
+      <h2>Check-in nog niet compleet</h2>
+      <p class="hint">Nog niet doorgestuurd, maar de gast heeft het check-in niet (volledig) ingevuld. Zo kun je ze opvolgen: een herinnering sturen, opnieuw ophalen of overslaan.</p>
+    </div>
+    <% if (onvolledig.length) { %>
+      <form method="post" action="<%= url('/siba/refresh-incomplete') %>" class="inline-form">
+        <button class="btn-contour small" type="submit" <%= job.running ? 'disabled' : '' %>>Check-in van deze <%= onvolledig.length %> opnieuw ophalen</button>
       </form>
     <% } %>
-    <% if (!shown.length) { %>
-      <p class="dash-empty"><%= ready ? 'Geen boekingen met een compleet check-in die nog open staan.' : 'Alles is doorgestuurd.' %></p>
-    <% } else { %>
-      <ul class="dash-list">
-        <% shown.slice(0, MAX).forEach(b => { %>
-          <li>
-            <% if (b.checkin.state === 'ok' && !b.queued) { %><input class="pick" type="checkbox" name="ids" value="<%= b.id %>" form="queueform" aria-label="Selecteer <%= b.guestName || b.id %>"><% } else { %><span class="pick-gap" aria-hidden="true"></span><% } %>
-            <span class="dash-day"><%= fmtDate(b.arrival) %></span>
-            <div class="dash-grow">
-              <a class="dash-title" href="<%= url('/bookings/' + encodeURIComponent(b.id) + '/guests') %>"><%= b.guestName || 'Onbekende gast' %></a>
-              <span class="sub"><%= b.apartment %> · <%- include('../partials/checkin-badge', { c: b.checkin }) %><% if (b.queued) { %> <span class="badge queue">In wachtrij</span><% } %></span>
-            </div>
-            <%- include('../partials/sent-actions', { b, back: self, compact: true }) %>
-          </li>
-        <% }) %>
-      </ul>
-      <% if (shown.length > MAX) { %><p class="dash-note">En nog <%= shown.length - MAX %> meer. <a href="<%= url(more) %>">Alles tonen</a> om ze te selecteren</p><% } %>
-    <% } %>
-  </section>
+  </div>
+  <% if (job.running) { %>
+    <p class="hint"><%= job.message %></p>
+    <div class="progress"><i style="width: <%= job.total ? Math.round(100 * job.done / job.total) : 5 %>%"></i></div>
+  <% } %>
+  <% if (onvolledig.length) { %>
+    <p class="breakdown">
+      <% [['partial', 'deels ingevuld', 'warn'], ['empty', 'nog niet ingevuld', 'warn'], ['nolink', 'geen check-in-link', 'muted'], ['unknown', 'nog niet opgehaald', 'muted']].forEach(([st, label, cls]) => { const n = onvolledig.filter(b => b.checkin.state === st).length; if (n) { %><span class="badge <%= cls %>"><%= n %> <%= label %></span> <% } }) %>
+    </p>
+    <ul class="dash-list">
+      <% onvolledig.slice(0, MAX).forEach(b => { %>
+        <li>
+          <span class="pick-gap" aria-hidden="true"></span>
+          <span class="dash-day"><%= fmtDate(b.arrival) %></span>
+          <div class="dash-grow">
+            <a class="dash-title" href="<%= url('/bookings/' + encodeURIComponent(b.id) + '/guests') %>"><%= b.guestName || 'Onbekende gast' %></a>
+            <span class="sub"><%= b.apartment %> · <%- include('../partials/checkin-badge', { c: b.checkin }) %></span>
+          </div>
+          <%- include('../partials/sent-actions', { b, back: self, compact: true }) %>
+        </li>
+      <% }) %>
+    </ul>
+    <% if (onvolledig.length > MAX) { %><p class="dash-note">En nog <%= onvolledig.length - MAX %> meer. <a href="<%= url(more + '#onvolledig') %>">Alles tonen</a></p><% } %>
+  <% } else { %>
+    <p class="dash-empty">Geen: bij alle open boekingen is het check-in compleet.</p>
+  <% } %>
+</section>
 
-  <section class="card panel" id="maanden">
-    <h2>Per maand</h2>
-    <p class="hint">Boekingen per aankomstmaand, laatste 12 maanden met boekingen.</p>
-    <% if (!months.length) { %>
-      <p class="dash-empty">Nog geen boekingen.</p>
-    <% } else { %>
-      <table class="mini">
-        <thead><tr><th>Maand</th><th class="num">Boekingen</th><th class="num">Doorgestuurd</th><th class="num">Overgeslagen</th><th class="num">Open</th></tr></thead>
-        <tbody>
-          <% months.forEach(m => { %>
-            <tr>
-              <td><%= fmtMonth(m.ym) %></td>
-              <td class="num"><%= m.total %></td>
-              <td class="num"><%= m.sent %></td>
-              <td class="num"><%= m.skipped %></td>
-              <td class="num"><% if (m.open) { %><span class="badge warn"><%= m.open %></span><% } else { %>0<% } %></td>
-            </tr>
-          <% }) %>
-        </tbody>
-      </table>
-    <% } %>
-  </section>
-</div>
+<section class="card panel" id="maanden">
+  <h2>Per maand</h2>
+  <p class="hint">Boekingen per aankomstmaand, laatste 12 maanden met boekingen.</p>
+  <% if (!months.length) { %>
+    <p class="dash-empty">Nog geen boekingen.</p>
+  <% } else { %>
+    <table class="mini">
+      <thead><tr><th>Maand</th><th class="num">Boekingen</th><th class="num">Doorgestuurd</th><th class="num">Overgeslagen</th><th class="num">Open</th></tr></thead>
+      <tbody>
+        <% months.forEach(m => { %>
+          <tr>
+            <td><%= fmtMonth(m.ym) %></td>
+            <td class="num"><%= m.total %></td>
+            <td class="num"><%= m.sent %></td>
+            <td class="num"><%= m.skipped %></td>
+            <td class="num"><% if (m.open) { %><span class="badge warn"><%= m.open %></span><% } else { %>0<% } %></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  <% } %>
+</section>
 <script>
   (function () {
     var all = document.getElementById('pickall');
