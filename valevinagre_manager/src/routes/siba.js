@@ -61,8 +61,11 @@ router.get('/', (req, res) => {
 
 router.get('/queue', (req, res) => {
   const rows = queue.list();
+  const grouped = queue.group(rows.filter((r) => !r.conversion.ok).map((r) => ({
+    id: r.id, name: r.booking?.guestName || `Boeking ${r.id}`, kind: r.conversion.problem?.kind, value: r.conversion.problem?.value, message: r.conversion.error,
+  })));
   res.render('siba/queue', {
-    title: 'SIBA · Wachtrij', tab: 'queue', rows,
+    title: 'SIBA · Wachtrij', tab: 'queue', rows, groups: grouped.groups,
     okCount: rows.filter((r) => r.conversion.ok).length,
     msg: String(req.query.msg || ''), err: String(req.query.err || ''),
   });
@@ -77,10 +80,9 @@ const withResult = (req, back, result) => {
   return `${req.base}${back}${sep}r=${flash.put({ ...result, back })}`;
 };
 
-// Na een oplossing voor één boeking: de eerdere melding blijft staan, alleen die ene boeking wordt bijgewerkt
+// Na een oplossing voor één boeking: de eerdere melding (prev) blijft staan, alleen die ene boeking wordt bijgewerkt
 // (uit de rode lijst naar de groene als het nu lukt, of met het nieuwe probleem als er nog iets is).
-function mergeResult(prevToken, id, next, notice, bad = false) {
-  const prev = flash.get(prevToken) || EMPTY();
+function mergeResult(prev, id, next, notice, bad = false) {
   const had = prev.failed.some((f) => f.id === id);
   const failed = had ? prev.failed.flatMap((f) => (f.id === id ? next.failed : [f])) : [...prev.failed, ...next.failed];
   return { added: [...prev.added, ...next.added], already: [...prev.already, ...next.already], failed, notice, bad };
@@ -101,18 +103,33 @@ router.post('/queue/add', (req, res) => {
   return res.redirect(withResult(req, back, queue.add(ids)));
 });
 
-// Oplossing voor een onbekend land/nationaliteit of documenttype: eigen vertaling opslaan en de boeking opnieuw proberen.
+// Oplossing voor een onbekend land/nationaliteit of documenttype: eigen vertaling opslaan en alle boekingen met
+// dezelfde fout opnieuw proberen (de vertaling geldt voor iedereen).
 router.post('/alias', (req, res) => {
   const back = backTarget(req.body.back, '/siba/queue');
   const id = cleanId(req.body.id);
   const token = String(req.body.r || '');
+  const type = String(req.body.type || '');
+  const value = String(req.body.value || '');
+  // boekingen die al in de wachtrij staan en dezelfde fout hadden, zijn nu ook opgelost
+  const inQueue = queue.list().filter((r) => !r.conversion.ok && r.conversion.problem?.kind === type && queue.sameValue(r.conversion.problem.value, value)).length;
   try {
-    builderNames.addAlias(String(req.body.type || ''), String(req.body.value || ''), String(req.body.code || ''));
+    builderNames.addAlias(type, value, String(req.body.code || ''));
   } catch (e) {
     return res.redirect(withResult(req, back, errorResult(token, e.message)));
   }
-  if (req.body.noqueue) return res.redirect(withResult(req, back, { ...(flash.get(token) || EMPTY()), notice: 'Vertaling opgeslagen.' }));
-  return res.redirect(withResult(req, back, mergeResult(token, id, id ? retry(id) : EMPTY(), 'Vertaling opgeslagen; boeking opnieuw geprobeerd.')));
+  const prev = flash.get(token) || EMPTY();
+  if (req.body.noqueue) return res.redirect(withResult(req, back, { ...prev, notice: 'Vertaling opgeslagen.' }));
+
+  const ids = new Set(id ? [id] : []);
+  for (const f of prev.failed) if (f.kind === type && queue.sameValue(f.value, value)) ids.add(f.id);
+
+  let result = prev;
+  for (const one of ids) result = mergeResult(result, one, retry(one));
+  const total = ids.size + inQueue;
+  result.notice = `Vertaling opgeslagen${total ? `; geldt voor ${total} ${total === 1 ? 'boeking' : 'boekingen'}` : ''}.`;
+  result.bad = false;
+  return res.redirect(withResult(req, back, result));
 });
 
 // Oplossing voor een ongeldige of ontbrekende waarde: een eigen correctie opslaan (Smoobu blijft ongewijzigd) en de
@@ -152,7 +169,7 @@ router.post('/override', (req, res) => {
   if (!todo.length) return res.redirect(withResult(req, back, errorResult(token, 'Vul eerst een waarde in.')));
   for (const [guest, key, value] of todo) overrides.set(id, guest, key, value);
   if (req.body.noqueue) return res.redirect(withResult(req, back, { ...(flash.get(token) || EMPTY()), notice: 'Aanpassing opgeslagen.' }));
-  return res.redirect(withResult(req, back, mergeResult(token, id, retry(id), 'Aanpassing opgeslagen; boeking opnieuw geprobeerd.')));
+  return res.redirect(withResult(req, back, mergeResult(flash.get(token) || EMPTY(), id, retry(id), 'Aanpassing opgeslagen; boeking opnieuw geprobeerd.')));
 });
 
 router.post('/override/reset', (req, res) => {

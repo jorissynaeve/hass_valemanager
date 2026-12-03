@@ -32,6 +32,14 @@
   <% if (okCount < rows.length) { %>
     <div class="errors" role="alert"><p><%= rows.length - okCount %> van de <%= rows.length %> boekingen kunnen niet naar het SIBA-formaat omgezet worden. Los dat op of haal ze uit de wachtrij; anders zouden ze bij het doorsturen niet meegaan.</p></div>
   <% } %>
+  <% if (groups.length) { %>
+    <div class="errors result" role="alert">
+      <strong>Dezelfde fout bij meerdere boekingen: één keer oplossen</strong>
+      <ul class="result-list problems">
+        <% groups.forEach(g => { %><li><%- include('../partials/queue-group', { g, back: '/siba/queue', token: '' }) %></li><% }) %>
+      </ul>
+    </div>
+  <% } %>
   <div class="queue-list">
     <% rows.forEach(r => { const b = r.booking; %>
       <section class="card panel queue-item">
@@ -55,7 +63,7 @@
         </div>
         <% if (!r.conversion.ok) { %>
           <div class="errors" role="alert"><p><%= r.conversion.error %></p>
-            <%- include('../partials/queue-fix', { kind: r.conversion.problem.kind, value: r.conversion.problem.value, id: r.id, back: '/siba/queue', meta: r.conversion.problem.meta }) %>
+            <% if (!['country', 'doctype'].includes(r.conversion.problem.kind)) { %><%- include('../partials/queue-fix', { kind: r.conversion.problem.kind, value: r.conversion.problem.value, id: r.id, back: '/siba/queue', meta: r.conversion.problem.meta }) %><% } else { %><p class="hint">Zie hierboven voor de oplossing.</p><% } %>
           </div>
         <% } %>
         <% r.conversion.warnings.forEach(w => { %><p class="hint warn-text">⚠ <%= w %></p><% }) %>

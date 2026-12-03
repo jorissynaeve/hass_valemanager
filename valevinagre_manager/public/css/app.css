@@ -706,3 +706,4 @@ input.pick, #pickall { width: 1.15rem; height: 1.15rem; accent-color: var(--acce
 .fix-fields .field-line input { min-height: 2.5rem; padding: .3rem .7rem; border: 1px solid var(--line); border-radius: var(--radius); font: inherit; background: #fff; }
 .fix-fields .hint, .fix-fields button { grid-column: 1 / -1; justify-self: start; }
 .edited { display: inline-block; margin-left: .4rem; font-size: .75rem; font-weight: 700; color: #25507b; background: #2a5a8a1a; border-radius: 999px; padding: .05rem .5rem; }
+.group-title { display: block; }

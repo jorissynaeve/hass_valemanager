@@ -1,5 +1,5 @@
 <%# locals: kind, value, id, back (pagina om naar terug te keren), meta (optioneel), token (optioneel: eerdere melding die moet blijven staan). Toont een oplossing bij een probleem met een boeking. %>
-<% const bid = encodeURIComponent(id); const m = locals.meta || {}; const tok = locals.token || ''; const uid = String(id) + '-' + String(value || '').length + '-' + String(m.guest); %>
+<% const bid = encodeURIComponent(id); const m = locals.meta || {}; const tok = locals.token || ''; const uid = String(id) + '-' + String(value || '').replace(/[^A-Za-z0-9]/g, '') + '-' + String(m.guest); const cnt = locals.count || 1; const saveText = cnt > 1 ? 'Opslaan voor alle ' + cnt + ' boekingen' : 'Opslaan en opnieuw proberen'; %>
 <div class="fix">
 <% if (kind === 'country') { %>
   <form class="fix-form" method="post" action="<%= url('/siba/alias') %>">
@@ -7,7 +7,7 @@
     <input type="hidden" name="id" value="<%= id %>"><input type="hidden" name="back" value="<%= back %>"><input type="hidden" name="r" value="<%= tok %>"><% if (locals.noqueue) { %><input type="hidden" name="noqueue" value="1"><% } %>
     <label for="c-<%= uid %>">“<%= value %>” hoort bij land (ISO3-code)</label>
     <input id="c-<%= uid %>" name="code" required maxlength="3" minlength="3" pattern="[A-Za-z]{3}" placeholder="bv. NLD" autocomplete="off" class="code-input">
-    <button class="btn small" type="submit">Opslaan en opnieuw proberen</button>
+    <button class="btn small" type="submit"><%= saveText %></button>
   </form>
 <% } else if (kind === 'doctype') { %>
   <form class="fix-form" method="post" action="<%= url('/siba/alias') %>">
@@ -15,7 +15,7 @@
     <input type="hidden" name="id" value="<%= id %>"><input type="hidden" name="back" value="<%= back %>"><input type="hidden" name="r" value="<%= tok %>"><% if (locals.noqueue) { %><input type="hidden" name="noqueue" value="1"><% } %>
     <label for="d-<%= uid %>">“<%= value %>” heeft SIBA-code</label>
     <input id="d-<%= uid %>" name="code" required maxlength="4" pattern="[A-Za-z0-9]{1,4}" placeholder="bv. P" autocomplete="off" class="code-input">
-    <button class="btn small" type="submit">Opslaan en opnieuw proberen</button>
+    <button class="btn small" type="submit"><%= saveText %></button>
     <span class="hint">Alleen invullen als je de juiste SIBA-code zeker weet.</span>
   </form>
 <% } else if (kind === 'date' && typeof m.guest === 'number') { %>

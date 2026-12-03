@@ -1,0 +1,8 @@
+<%# locals: g ({ kind, value, items: [{ id, name, message }] }), back, token. Eén oplossing voor dezelfde fout bij meerdere boekingen. %>
+<div>
+  <strong class="group-title"><%= g.kind === 'doctype' ? 'Documenttype' : 'Land of nationaliteit' %> “<%= g.value %>” is nog niet bekend voor SIBA</strong>
+  <span class="why">Bij <%= g.items.length %> <%= g.items.length === 1 ? 'boeking' : 'boekingen' %>:
+    <% g.items.forEach((it, i) => { %><%= i ? ', ' : '' %><a href="<%= url('/bookings/' + encodeURIComponent(it.id) + '/guests') %>"><%= it.name %></a><% }) %>
+  </span>
+</div>
+<%- include('queue-fix', { kind: g.kind, value: g.value, id: '', back: back, meta: {}, token: token, count: g.items.length }) %>

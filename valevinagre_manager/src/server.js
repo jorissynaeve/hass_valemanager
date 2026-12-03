@@ -53,6 +53,7 @@ app.use((req, res, next) => {
   const toSend = bookings.toSend(bookings.all(), dates.today()).length;
   res.locals.queueToken = String(req.query.r || '');
   res.locals.queueResult = require('./flash').get(req.query.r);
+  res.locals.queueGrouped = res.locals.queueResult ? require('./queue').group(res.locals.queueResult.failed) : null;
   res.locals.queueCount = Object.keys(store.queue()).length;
   res.locals.nav = NAV.map((n) => ({ ...n, badge: n.key === 'siba' ? toSend : 0 }));
   res.locals.current = req.path.split('/')[1] || 'home';

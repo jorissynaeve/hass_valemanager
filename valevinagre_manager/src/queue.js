@@ -64,4 +64,21 @@ function list() {
   return rows.sort((a, b) => (a.booking?.arrival || '').localeCompare(b.booking?.arrival || ''));
 }
 
-module.exports = { has, count, problem, add, remove, clear, list };
+// Dezelfde fout bij meerdere boekingen die je in één keer kunt oplossen: een onbekend land/nationaliteit of
+// documenttype (de vertaling geldt voor alle boekingen). items: [{ id, name, kind, value, message }]
+const GROUPABLE = new Set(['country', 'doctype']);
+const sameValue = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+
+function group(items) {
+  const groups = [];
+  const rest = [];
+  for (const it of items) {
+    if (!GROUPABLE.has(it.kind)) { rest.push(it); continue; }
+    let g = groups.find((x) => x.kind === it.kind && sameValue(x.value, it.value));
+    if (!g) { g = { kind: it.kind, value: it.value, items: [] }; groups.push(g); }
+    g.items.push(it);
+  }
+  return { groups, rest };
+}
+
+module.exports = { has, count, problem, add, remove, clear, list, group, sameValue, GROUPABLE };
