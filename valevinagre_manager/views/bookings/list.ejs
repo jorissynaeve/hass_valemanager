@@ -64,7 +64,7 @@
       <thead>
         <tr>
           <th>Gast</th><th>Accommodatie</th>
-          <th class="meta">Aankomst</th><th class="meta">Vertrek</th>
+          <th class="meta">Aankomst</th><th class="meta hide-sm">Vertrek</th>
           <th class="meta hide-md">Nachten</th><th class="meta hide-md">Gasten</th>
           <th class="meta">Check-in</th><th class="meta">SIBA</th><th class="actions"></th>
         </tr>
@@ -75,7 +75,7 @@
           <td class="name"><a href="<%= url('/bookings/' + encodeURIComponent(b.id)) %>"><%= b.guestName || 'Onbekende gast' %></a><% if (b.channel) { %><span class="sub"><%= b.channel %> · <%= b.id %></span><% } %></td>
           <td class="meta strong full" data-label="Accommodatie"><%= b.apartment %></td>
           <td class="meta" data-label="Aankomst"><%= fmtDate(b.arrival) %></td>
-          <td class="meta" data-label="Vertrek"><%= fmtDate(b.departure) %></td>
+          <td class="meta hide-sm" data-label="Vertrek"><%= fmtDate(b.departure) %></td>
           <td class="meta hide-md" data-label="Nachten"><%= b.nights %></td>
           <td class="meta hide-md" data-label="Gasten"><%= b.guests %></td>
           <td class="meta" data-label="Check-in"><%- include('../partials/checkin-badge', { c: b.checkin }) %></td>
