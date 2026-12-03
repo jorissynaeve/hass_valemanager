@@ -21,3 +21,12 @@ en niets naar SIBA verstuurd.
 Alles staat in de `/data`-map van de add-on (`settings.json`, `bookings.json`, `checkins.json`, `chrome-profile/`). Dat zijn persoonsgegevens
 van gasten en een Smoobu-sessie: neem deze map niet mee in een gedeelde back-up zonder dat te willen.
 De add-on heeft geen eigen poort; hij is alleen bereikbaar via het Home Assistant-paneel (ingress).
+
+## Doorgestuurd naar SIBA bijhouden
+De add-on houdt zelf bij welke boekingen bij SIBA zijn ingediend (`/data/sent.json`, met automatische kopie `sent.bak.json`).
+- Per boeking (tab *Gegevens* of *Gasten*, of op de landingspagina): **Doorgestuurd**, **Overslaan** (niet nodig, bv. eigenaar of test) of **Weer openzetten**.
+- De landingspagina toont alle boekingen met aankomst tot en met vandaag die nog niet doorgestuurd of overgeslagen zijn.
+- In de lijst *Boekingen* filter je op SIBA-status.
+- Menu *Smoobu*: een bestaande lijst id's **eenmalig plakken** (overnemen), een datum **Tellen vanaf** voor oude boekingen, en een **back-up** als bestand.
+- Deze lijst staat nergens anders. Home Assistant neemt de add-on-data mee in een gewone back-up.
+- De add-on verstuurt zelf niets naar SIBA: dit is administratie.

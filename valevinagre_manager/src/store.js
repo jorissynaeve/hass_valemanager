@@ -1,7 +1,8 @@
 'use strict';
 
 // Eenvoudige JSON-opslag in het data-volume (/data in de add-on). Alles wat hier staat is een cache van Smoobu,
-// behalve de instellingen. Schrijven gebeurt atomair (tijdelijk bestand + rename).
+// behalve de instellingen en 'sent' (wat naar SIBA doorgestuurd is): die staan nergens anders.
+// Schrijven gebeurt atomair (tijdelijk bestand + rename).
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -19,10 +20,14 @@ function load(name, fallback) {
   return value;
 }
 
+// Bestanden die NIET uit Smoobu terug te halen zijn: bij elke wijziging bewaren we de vorige versie als .bak.json.
+const IRREPLACEABLE = new Set(['sent', 'settings']);
+
 function save(name, value) {
   memory.set(name, value);
   const file = path.join(DATA_DIR, `${name}.json`);
   const tmp = `${file}.tmp`;
+  if (IRREPLACEABLE.has(name) && fs.existsSync(file)) fs.copyFileSync(file, path.join(DATA_DIR, `${name}.bak.json`));
   fs.writeFileSync(tmp, JSON.stringify(value), { mode: 0o600 });
   fs.renameSync(tmp, file);
 }
@@ -42,6 +47,10 @@ module.exports = {
   // { [bookingId]: { status: 'ok'|'empty'|'nolink', fetchedAt, arrival, departure, guests: [[[key,value],...],...], raw, error } }
   checkins: () => load('checkins', {}),
   saveCheckins: (v) => save('checkins', v),
+
+  // { [bookingId]: { state: 'sent'|'skipped', at, source } }: wat naar SIBA doorgestuurd is
+  sent: () => load('sent', {}),
+  saveSent: (v) => save('sent', v),
 
   // Smoobu-cookies uit de login (inclusief sessiecookies): geheim, net als de instellingen
   cookies: () => load('cookies', []),

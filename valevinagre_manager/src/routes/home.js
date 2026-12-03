@@ -18,6 +18,8 @@ router.get('/', (req, res) => {
     arrivals: list.filter((b) => b.arrival >= today && b.arrival <= until),
     departures: list.filter((b) => b.departure >= today && b.departure <= until),
     followUp: list.filter((b) => b.arrival >= today && b.arrival <= dates.addDays(today, 14) && b.checkin.state !== 'ok'),
+    toSend: bookings.toSend(list, today),
+    sibaFrom: store.settings().sibaFrom || '',
     upcoming: list.filter((b) => b.departure >= today).length,
     cache: store.bookingCache(),
     hasApiKey: !!api.credentials(),

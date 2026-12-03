@@ -11,6 +11,11 @@
   </form>
 </div>
 
+<div class="checkin-head">
+  <p class="hint section-hint"><strong>SIBA:</strong> <%- include('../partials/sent-badge', { b: booking }) %></p>
+  <%- include('../partials/sent-actions', { b: booking, back: '/bookings/' + encodeURIComponent(booking.id) + '/guests' }) %>
+</div>
+
 <% if (job.running) { %>
   <p class="hint"><%= job.message %></p>
   <div class="progress"><i style="width: <%= job.total ? Math.round(100 * job.done / job.total) : 5 %>%"></i></div>

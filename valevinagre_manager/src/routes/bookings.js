@@ -6,6 +6,7 @@ const dates = require('../dates');
 const store = require('../store');
 const web = require('../web');
 const { describeGuest } = require('../checkin');
+const sent = require('../sent');
 
 const SCOPES = { upcoming: 'Komend', past: 'Afgelopen', all: 'Alles' };
 
@@ -16,9 +17,13 @@ router.get('/', (req, res) => {
   const q = String(req.query.q || '').trim().toLowerCase();
   const from = dates.isValidDate(req.query.from) ? req.query.from : '';
   const to = dates.isValidDate(req.query.to) ? req.query.to : '';
+  const siba = ['open', 'sent', 'skipped'].includes(req.query.siba) ? req.query.siba : '';
 
   let rows = bookings.all();
   if (property) rows = rows.filter((b) => String(b.apartmentId) === property);
+  if (siba === 'open') rows = rows.filter((b) => !b.siba);
+  if (siba === 'sent') rows = rows.filter((b) => b.siba?.state === 'sent');
+  if (siba === 'skipped') rows = rows.filter((b) => b.siba?.state === 'skipped');
   if (q) rows = rows.filter((b) => `${b.guestName} ${b.id} ${b.reference} ${b.email}`.toLowerCase().includes(q));
   if (from || to) {
     // Een eigen periode wint van het tabblad: alles wat in die periode (deels) valt.
@@ -34,7 +39,7 @@ router.get('/', (req, res) => {
 
   res.render('bookings/list', {
     title: 'Boekingen', bookings: rows, scope, scopes: SCOPES, today,
-    filter: { property, q, from, to }, customPeriod: !!(from || to),
+    filter: { property, q, from, to, siba }, customPeriod: !!(from || to),
     apartments: bookings.apartments(), cache: store.bookingCache(),
   });
 });
@@ -62,6 +67,19 @@ router.post('/:id/refresh-checkin', (req, res, next) => {
   const r = web.refreshCheckins([booking.id]);
   const msg = r.started ? 'Ophalen gestart.' : r.message;
   res.redirect(`${req.base}/bookings/${encodeURIComponent(booking.id)}/guests?msg=${encodeURIComponent(msg)}`);
+});
+
+// Doorgestuurd / overgeslagen / weer open zetten. Alleen administratie in de add-on; er wordt niets naar SIBA verstuurd.
+router.post('/:id/sent', (req, res, next) => {
+  const booking = bookings.find(req.params.id);
+  if (!booking) return next();
+  const action = String(req.body.action || '');
+  if (!['sent', 'skipped', 'clear'].includes(action)) return res.status(400).send('Ongeldige actie.');
+  sent.mark(booking.id, action);
+  // Terug naar de pagina waar je vandaan kwam (alleen eigen, relatieve paden)
+  const back = String(req.body.back || '');
+  const target = /^[/][A-Za-z0-9_/?=&%.-]*$/.test(back) && !back.startsWith('//') ? back : `/bookings/${encodeURIComponent(booking.id)}`;
+  return res.redirect(req.base + target);
 });
 
 module.exports = router;

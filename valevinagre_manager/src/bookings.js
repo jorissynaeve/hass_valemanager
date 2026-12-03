@@ -5,6 +5,7 @@
 const store = require('./store');
 const dates = require('./dates');
 const { summarize } = require('./checkin');
+const sent = require('./sent');
 
 function all() {
   const cache = store.bookingCache();
@@ -14,7 +15,17 @@ function all() {
     nights: Math.max(0, dates.diffDays(b.arrival, b.departure)),
     guests: (b.adults || 0) + (b.children || 0),
     checkin: summarize(checkins[b.id]),
+    siba: sent.get(b.id), // null = nog niet doorgestuurd
   }));
+}
+
+// Nog niet doorgestuurd en de gast is er al (of komt vandaag): dit moet nog naar SIBA.
+// 'sibaFrom' (instelling) laat oude boekingen van vóór de start van de registratie buiten beschouwing.
+function toSend(list, today) {
+  const from = store.settings().sibaFrom || '';
+  return list
+    .filter((b) => !b.siba && b.arrival <= today && (!from || b.arrival >= from))
+    .sort((a, b) => a.arrival.localeCompare(b.arrival));
 }
 
 function find(id) {
@@ -24,4 +35,4 @@ function find(id) {
 
 const apartments = () => store.bookingCache().apartments;
 
-module.exports = { all, find, apartments };
+module.exports = { all, find, apartments, toSend };

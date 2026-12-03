@@ -1,0 +1,10 @@
+<%# locals: b (boeking), back (relatief pad om naar terug te keren), compact (optioneel: korte knoppen voor in lijsten) %>
+<form class="inline-form" method="post" action="<%= url('/bookings/' + encodeURIComponent(b.id) + '/sent') %>">
+  <input type="hidden" name="back" value="<%= back %>">
+  <% if (!b.siba) { %>
+    <button class="btn small" type="submit" name="action" value="sent"><%= locals.compact ? 'Doorgestuurd' : 'Markeer als doorgestuurd' %></button>
+    <button class="btn-contour small" type="submit" name="action" value="skipped" title="Niet nodig, bv. eigenaar of test">Overslaan</button>
+  <% } else { %>
+    <button class="btn-contour small" type="submit" name="action" value="clear">Weer openzetten</button>
+  <% } %>
+</form>

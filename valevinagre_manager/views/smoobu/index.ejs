@@ -78,4 +78,34 @@
   </div>
   <p class="hint">“Ophalen” leest nieuwe boekingen en alle boekingen van de afgelopen week tot 90 dagen vooruit opnieuw. Eén boeking verversen kan op het tabblad <em>Gasten</em> van die boeking.</p>
 </section>
+<section class="card panel">
+  <div class="checkin-head">
+    <h2>3 · SIBA: wat is doorgestuurd</h2>
+    <span class="badge ok"><%= sentCount %> doorgestuurd</span>
+  </div>
+  <p class="hint">
+    De add-on houdt zelf bij welke boekingen bij SIBA zijn ingediend: <%= sentCount %> doorgestuurd, <%= skippedCount %> overgeslagen.
+    Dit staat alleen in deze add-on; de server van de oude plugin is niet meer nodig. Markeer boekingen op de landingspagina of bij de boeking zelf.
+  </p>
+
+  <h3 class="sub-title">Lijst overnemen</h3>
+  <p class="hint">Plak boeking-id’s (JSON-lijst of gescheiden door spaties, komma’s of regels). Bekende id’s en eerdere markeringen blijven ongewijzigd.</p>
+  <form method="post" action="<%= url('/smoobu/sent/import') %>">
+    <div class="field"><label for="ids">Boeking-id’s</label><textarea id="ids" name="ids" rows="4" placeholder='["110413236", "101320618"]'></textarea></div>
+    <div class="actions-row"><button class="btn-contour" type="submit">Overnemen</button></div>
+  </form>
+
+  <h3 class="sub-title">Tellen vanaf</h3>
+  <p class="hint">Boekingen met een aankomst vóór deze datum staan niet in “Nog niet doorgestuurd” op de landingspagina. Handig voor oude boekingen van voor de start van de registratie.</p>
+  <form method="post" action="<%= url('/smoobu/sent/settings') %>">
+    <div class="field-row">
+      <div class="field"><label for="sibaFrom">Datum</label><input id="sibaFrom" name="sibaFrom" type="date" value="<%= sibaFrom %>"></div>
+    </div>
+    <div class="actions-row"><button class="btn-contour" type="submit">Opslaan</button></div>
+  </form>
+
+  <h3 class="sub-title">Back-up</h3>
+  <p class="hint">Deze lijst staat nergens anders. Home Assistant neemt hem mee in een back-up van de add-on; je kunt hem ook zelf downloaden.</p>
+  <div class="actions-row"><a class="btn-contour small" href="<%= url('/smoobu/sent/export') %>">Download als bestand</a></div>
+</section>
 <%- include('../partials/footer') %>

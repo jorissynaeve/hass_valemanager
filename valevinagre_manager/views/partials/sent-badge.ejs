@@ -1,0 +1,4 @@
+<%# locals: b (boeking met .siba) %>
+<% if (b.siba && b.siba.state === 'sent') { %><span class="badge ok" title="<%= b.siba.at ? 'Doorgestuurd op ' + fmtDateTime(b.siba.at) : 'Doorgestuurd (datum onbekend)' %>">Doorgestuurd</span>
+<% } else if (b.siba && b.siba.state === 'skipped') { %><span class="badge muted">Overgeslagen</span>
+<% } else { %><span class="badge warn">Niet doorgestuurd</span><% } %>

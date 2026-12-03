@@ -20,6 +20,18 @@
 </section>
 <section class="card panel">
   <div class="checkin-head">
+    <h2>Doorgestuurd naar SIBA</h2>
+    <%- include('../partials/sent-badge', { b: booking }) %>
+  </div>
+  <% if (booking.siba && booking.siba.state === 'sent') { %>
+    <p class="hint"><%= booking.siba.at ? 'Gemarkeerd op ' + fmtDateTime(booking.siba.at) : 'Datum onbekend' %> · <%= booking.siba.source === 'import' ? 'overgenomen uit de oude lijst' : 'handmatig' %>.</p>
+  <% } else if (!booking.siba) { %>
+    <p class="hint">Deze boeking is nog niet doorgestuurd. Markeer hem als doorgestuurd zodra het boekje bij SIBA is ingediend. De add-on verstuurt zelf niets.</p>
+  <% } %>
+  <div class="actions-row"><%- include('../partials/sent-actions', { b: booking, back: '/bookings/' + encodeURIComponent(booking.id) }) %></div>
+</section>
+<section class="card panel">
+  <div class="checkin-head">
     <h2>Online check-in</h2>
     <%- include('../partials/checkin-badge', { c: booking.checkin }) %>
   </div>

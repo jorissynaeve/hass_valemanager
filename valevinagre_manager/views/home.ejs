@@ -25,10 +25,32 @@
   <a class="card tile" href="<%= url('/bookings') %>"><span>Komende boekingen</span><b><%= upcoming %></b></a>
   <a class="card tile" href="#week"><span>Aankomst · vertrek (7 d)</span><b><%= arrivals.length %> · <%= departures.length %></b></a>
   <a class="card tile <%= followUp.length ? 'attention' : '' %>" href="#checkin"><span>Check-in open (14 d)</span><b><%= followUp.length %></b></a>
-  <a class="card tile" href="#staying"><span>Nu in huis</span><b><%= staying.length %></b></a>
+  <a class="card tile <%= toSend.length ? 'attention' : '' %>" href="#testuren"><span>Niet doorgestuurd</span><b><%= toSend.length %></b></a>
 </nav>
 
 <div class="dash">
+  <section class="card panel" id="testuren">
+    <h2>Nog niet doorgestuurd naar SIBA</h2>
+    <p class="hint">Gasten die er al zijn (aankomst tot en met vandaag) en nog niet als doorgestuurd gemarkeerd zijn.<% if (sibaFrom) { %> Geteld vanaf <%= fmtDate(sibaFrom) %>.<% } %></p>
+    <% if (!toSend.length) { %>
+      <p class="dash-empty">Alles is doorgestuurd.</p>
+    <% } else { %>
+      <ul class="dash-list">
+        <% toSend.slice(0, MAX).forEach(b => { %>
+          <li>
+            <span class="dash-day"><%= fmtDate(b.arrival) %></span>
+            <div class="dash-grow">
+              <a class="dash-title" href="<%= url('/bookings/' + encodeURIComponent(b.id) + '/guests') %>"><%= b.guestName || 'Onbekende gast' %></a>
+              <span class="sub"><%= b.apartment %> · <%- include('partials/checkin-badge', { c: b.checkin }) %></span>
+            </div>
+            <%- include('partials/sent-actions', { b, back: '/', compact: true }) %>
+          </li>
+        <% }) %>
+      </ul>
+      <% if (toSend.length > MAX) { %><p class="dash-note">En nog <%= toSend.length - MAX %> meer. <a href="<%= url('/bookings?scope=all&siba=open') %>">Alles bekijken</a></p><% } %>
+    <% } %>
+  </section>
+
   <section class="card panel" id="week">
     <h2>Komende week</h2>
     <p class="hint">Vandaag tot en met <%= fmtDate(until) %>.</p>

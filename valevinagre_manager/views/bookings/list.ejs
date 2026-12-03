@@ -17,6 +17,15 @@
 <form class="card panel filters" method="get" action="<%= url('/bookings') %>">
   <input type="hidden" name="scope" value="<%= scope %>">
   <div class="field f-prop">
+    <label for="f_siba">SIBA</label>
+    <select id="f_siba" name="siba">
+      <option value="">Alle</option>
+      <option value="open" <%= filter.siba === 'open' ? 'selected' : '' %>>Niet doorgestuurd</option>
+      <option value="sent" <%= filter.siba === 'sent' ? 'selected' : '' %>>Doorgestuurd</option>
+      <option value="skipped" <%= filter.siba === 'skipped' ? 'selected' : '' %>>Overgeslagen</option>
+    </select>
+  </div>
+  <div class="field f-prop">
     <label for="f_q">Zoeken</label>
     <input id="f_q" name="q" type="search" value="<%= filter.q %>" placeholder="Naam, e-mail of boeking-id">
   </div>
@@ -57,7 +66,7 @@
           <th>Gast</th><th>Accommodatie</th>
           <th class="meta">Aankomst</th><th class="meta">Vertrek</th>
           <th class="meta hide-md">Nachten</th><th class="meta hide-md">Gasten</th>
-          <th class="meta">Check-in</th><th class="actions"></th>
+          <th class="meta">Check-in</th><th class="meta">SIBA</th><th class="actions"></th>
         </tr>
       </thead>
       <tbody>
@@ -70,6 +79,7 @@
           <td class="meta hide-md" data-label="Nachten"><%= b.nights %></td>
           <td class="meta hide-md" data-label="Gasten"><%= b.guests %></td>
           <td class="meta" data-label="Check-in"><%- include('../partials/checkin-badge', { c: b.checkin }) %></td>
+          <td class="meta" data-label="SIBA"><%- include('../partials/sent-badge', { b }) %></td>
           <td class="actions"><a class="btn-contour small" href="<%= url('/bookings/' + encodeURIComponent(b.id) + '/guests') %>">Gasten</a></td>
         </tr>
       <% }) %>

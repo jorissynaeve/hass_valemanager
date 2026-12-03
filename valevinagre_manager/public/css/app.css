@@ -616,3 +616,8 @@ td.ua { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; }
 .progress { height: .5rem; border-radius: 999px; background: var(--paper); overflow: hidden; margin-top: .6rem; }
 .progress > i { display: block; height: 100%; background: var(--accent); }
 .raw { white-space: pre-wrap; font-family: ui-monospace, Menlo, monospace; font-size: .85rem; background: var(--paper); padding: 1rem; border-radius: var(--radius); overflow-x: auto; }
+.inline-form { display: inline-flex; flex-wrap: wrap; gap: .5rem; margin: 0; }
+.dash-list .inline-form { flex: none; }
+.dash-list li > .inline-form { flex-wrap: nowrap; }
+.dash-list li { flex-wrap: wrap; }
+.dash-list li .dash-grow { flex: 1 1 11rem; }
