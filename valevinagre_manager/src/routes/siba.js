@@ -17,6 +17,8 @@ router.get('/', (req, res) => {
   const sibaFrom = store.settings().sibaFrom || '';
   const list = bookings.all();
   const open = bookings.toSend(list, today);
+  const ready = req.query.ready === '1';
+  const shown = ready ? open.filter((b) => b.checkin.state === 'ok') : open;
   const marks = store.sent();
 
   // Per aankomstmaand (alleen boekingen die al begonnen zijn en meetellen), laatste 12 maanden met boekingen
@@ -39,7 +41,7 @@ router.get('/', (req, res) => {
 
   res.render('siba/index', {
     title: 'SIBA', tab: 'overview', today, sibaFrom,
-    open, openReady: open.filter((b) => b.checkin.state === 'ok').length,
+    open, shown, ready, openReady: open.filter((b) => b.checkin.state === 'ok').length,
     sentCount: sentIds.length,
     skippedCount: Object.values(marks).filter((s) => s.state === 'skipped').length,
     unmatched: sentIds.filter((id) => !known.has(id)).length,

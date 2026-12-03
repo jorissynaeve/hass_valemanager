@@ -3,8 +3,8 @@
 <% const MAX = 15; %>
 
 <nav class="tiles dash-tiles" aria-label="Samenvatting">
-  <a class="card tile <%= open.length ? 'attention' : '' %>" href="#open"><span>Nog door te sturen</span><b><%= open.length %></b></a>
-  <a class="card tile" href="#open"><span>Daarvan check-in compleet</span><b><%= openReady %></b></a>
+  <a class="card tile <%= open.length ? 'attention' : '' %>" href="<%= url('/siba#open') %>"><span>Nog door te sturen</span><b><%= open.length %></b></a>
+  <a class="card tile" href="<%= url('/siba?ready=1#open') %>"><span>Daarvan check-in compleet</span><b><%= openReady %></b></a>
   <a class="card tile" href="<%= url('/bookings?scope=all&siba=sent') %>"><span>Doorgestuurd</span><b><%= sentCount %></b></a>
   <a class="card tile" href="<%= url('/bookings?scope=all&siba=skipped') %>"><span>Overgeslagen</span><b><%= skippedCount %></b></a>
 </nav>
@@ -19,22 +19,23 @@
   <section class="card panel" id="open">
     <h2>Nog door te sturen</h2>
     <p class="hint">Aankomst tot en met vandaag, nog geen markering.<% if (sibaFrom) { %> Geteld vanaf <%= fmtDate(sibaFrom) %>.<% } %></p>
-    <% if (!open.length) { %>
-      <p class="dash-empty">Alles is doorgestuurd.</p>
+    <% if (ready) { %><p class="hint"><span class="badge ok">Alleen check-in compleet</span> <a href="<%= url('/siba#open') %>">Toon alle <%= open.length %></a></p><% } %>
+    <% if (!shown.length) { %>
+      <p class="dash-empty"><%= ready ? 'Geen boekingen met een compleet check-in die nog open staan.' : 'Alles is doorgestuurd.' %></p>
     <% } else { %>
       <ul class="dash-list">
-        <% open.slice(0, MAX).forEach(b => { %>
+        <% shown.slice(0, MAX).forEach(b => { %>
           <li>
             <span class="dash-day"><%= fmtDate(b.arrival) %></span>
             <div class="dash-grow">
               <a class="dash-title" href="<%= url('/bookings/' + encodeURIComponent(b.id) + '/guests') %>"><%= b.guestName || 'Onbekende gast' %></a>
               <span class="sub"><%= b.apartment %> · <%- include('../partials/checkin-badge', { c: b.checkin }) %></span>
             </div>
-            <%- include('../partials/sent-actions', { b, back: '/siba', compact: true }) %>
+            <%- include('../partials/sent-actions', { b, back: ready ? '/siba?ready=1' : '/siba', compact: true }) %>
           </li>
         <% }) %>
       </ul>
-      <% if (open.length > MAX) { %><p class="dash-note">En nog <%= open.length - MAX %> meer. <a href="<%= url('/bookings?scope=all&siba=open') %>">Alles bekijken</a></p><% } %>
+      <% if (shown.length > MAX) { %><p class="dash-note">En nog <%= shown.length - MAX %> meer. <a href="<%= url('/bookings?scope=all&siba=open') %>">Alles bekijken</a></p><% } %>
     <% } %>
   </section>
 
