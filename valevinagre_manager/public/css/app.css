@@ -624,3 +624,19 @@ td.ua { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; }
 a.tile { text-decoration: none; color: var(--ink); }
 a.tile:hover { border-color: var(--accent); }
 a.tile.attention { border-color: var(--highlight); box-shadow: inset 0 3px 0 var(--highlight), var(--shadow); }
+/* kleine tabel in een kaart (blijft ook op smal scherm een gewone tabel) */
+table.mini th, table.mini td { padding: .5rem .6rem; }
+table.mini td { border-top: 1px solid var(--line); }
+@media (max-width: 720px) {
+  table.mini { display: table; }
+  table.mini thead { display: table-header-group; }
+  table.mini tbody { display: table-row-group; }
+  table.mini tbody tr { display: table-row; background: none; border: 0; box-shadow: none; padding: 0; margin: 0; }
+  table.mini th, table.mini td { display: table-cell; padding: .5rem .4rem; border-top: 1px solid var(--line); font-size: .95rem; }
+  table.mini th { font-size: .7rem; letter-spacing: .04em; }
+}
+@media (max-width: 559px) {
+  .mainnav a { padding: .7rem .55rem; }
+  table.mini th, table.mini td { padding: .5rem .25rem; }
+  table.mini td:first-child { white-space: nowrap; }
+}

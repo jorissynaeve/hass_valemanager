@@ -1,0 +1,40 @@
+<%- include('../partials/header') %>
+<%- include('_head') %>
+<% if (msg) { %><div class="flash" role="status"><%= msg %></div><% } %>
+<% if (err) { %><div class="errors" role="alert"><p><%= err %></p></div><% } %>
+
+<section class="card panel">
+  <h2>Hoe werkt het</h2>
+  <p class="hint">
+    Markeer een boeking als <em>Doorgestuurd</em> zodra het boekje bij SIBA is ingediend, of als <em>Overgeslagen</em> als het niet nodig is
+    (bv. eigenaar of test). Dat kan op de landingspagina, op het SIBA-overzicht en bij de boeking zelf. “Nog door te sturen” zijn de boekingen
+    met aankomst tot en met vandaag die nog geen markering hebben.
+  </p>
+</section>
+
+<section class="card panel">
+  <h2>Lijst overnemen</h2>
+  <p class="hint">Plak boeking-id’s (JSON-lijst of gescheiden door spaties, komma’s of regels). Ze worden als doorgestuurd gemarkeerd. Bekende id’s en eerdere markeringen blijven ongewijzigd.</p>
+  <form method="post" action="<%= url('/siba/import') %>">
+    <div class="field"><label for="ids">Boeking-id’s</label><textarea id="ids" name="ids" rows="4" placeholder='["110413236", "101320618"]'></textarea></div>
+    <div class="actions-row"><button class="btn" type="submit">Overnemen</button></div>
+  </form>
+</section>
+
+<section class="card panel">
+  <h2>Tellen vanaf</h2>
+  <p class="hint">Boekingen met een aankomst vóór deze datum staan niet in “Nog door te sturen” en niet in de statistieken. Handig voor oude boekingen van voor de start van deze registratie.</p>
+  <form method="post" action="<%= url('/siba/settings') %>">
+    <div class="field-row">
+      <div class="field"><label for="sibaFrom">Datum</label><input id="sibaFrom" name="sibaFrom" type="date" value="<%= sibaFrom %>"></div>
+    </div>
+    <div class="actions-row"><button class="btn-contour" type="submit">Opslaan</button></div>
+  </form>
+</section>
+
+<section class="card panel">
+  <h2>Back-up</h2>
+  <p class="hint">Deze lijst (<%= sentCount %> doorgestuurd) staat nergens anders. Home Assistant neemt hem mee in een back-up van de add-on; je kunt hem ook zelf downloaden.</p>
+  <div class="actions-row"><a class="btn-contour small" href="<%= url('/siba/export') %>">Download als bestand</a></div>
+</section>
+<%- include('../partials/footer') %>

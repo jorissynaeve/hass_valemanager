@@ -1,53 +1,64 @@
 <%- include('../partials/header') %>
-<div class="page-head">
-  <div>
-    <h1>SIBA</h1>
-    <p class="lead">Welke boekingen zijn bij SIBA ingediend? Dit staat alleen in deze add-on. De add-on verstuurt zelf niets.</p>
-  </div>
-  <a class="btn" href="<%= url('/bookings?scope=all&siba=open') %>">Niet doorgestuurd bekijken</a>
-</div>
+<%- include('_head') %>
+<% const MAX = 15; %>
 
-<% if (msg) { %><div class="flash" role="status"><%= msg %></div><% } %>
-<% if (err) { %><div class="errors" role="alert"><p><%= err %></p></div><% } %>
-
-<nav class="tiles" aria-label="Samenvatting">
-  <a class="card tile <%= toSendCount ? 'attention' : '' %>" href="<%= url('/') %>#testuren"><span>Nog door te sturen</span><b><%= toSendCount %></b></a>
+<nav class="tiles dash-tiles" aria-label="Samenvatting">
+  <a class="card tile <%= open.length ? 'attention' : '' %>" href="#open"><span>Nog door te sturen</span><b><%= open.length %></b></a>
+  <a class="card tile" href="#open"><span>Daarvan check-in compleet</span><b><%= openReady %></b></a>
   <a class="card tile" href="<%= url('/bookings?scope=all&siba=sent') %>"><span>Doorgestuurd</span><b><%= sentCount %></b></a>
   <a class="card tile" href="<%= url('/bookings?scope=all&siba=skipped') %>"><span>Overgeslagen</span><b><%= skippedCount %></b></a>
 </nav>
 
-<section class="card panel" style="margin-top: clamp(1rem, 3vw, 1.75rem)">
-  <h2>Hoe werkt het</h2>
-  <p class="hint">
-    Markeer een boeking als <em>Doorgestuurd</em> zodra het boekje bij SIBA is ingediend, of als <em>Overgeslagen</em> als het niet nodig is
-    (bv. eigenaar of test). Dat kan op de landingspagina en bij de boeking zelf. “Nog door te sturen” zijn de boekingen met aankomst tot en met vandaag
-    die nog geen markering hebben.
-  </p>
-</section>
+<% if (unmatched > 0) { %>
+  <div class="errors" role="alert">
+    <p><%= unmatched %> van de <%= sentCount %> als doorgestuurd gemarkeerde id’s horen bij een boeking die niet in de opgehaalde Smoobu-boekingen staat (te oud of een ander id). Die tellen hierboven wel mee, maar zie je niet in de lijst met boekingen.</p>
+  </div>
+<% } %>
 
-<section class="card panel">
-  <h2>Lijst overnemen</h2>
-  <p class="hint">Plak boeking-id’s (JSON-lijst of gescheiden door spaties, komma’s of regels). Ze worden als doorgestuurd gemarkeerd. Bekende id’s en eerdere markeringen blijven ongewijzigd.</p>
-  <form method="post" action="<%= url('/siba/import') %>">
-    <div class="field"><label for="ids">Boeking-id’s</label><textarea id="ids" name="ids" rows="4" placeholder='["110413236", "101320618"]'></textarea></div>
-    <div class="actions-row"><button class="btn" type="submit">Overnemen</button></div>
-  </form>
-</section>
+<div class="dash">
+  <section class="card panel" id="open">
+    <h2>Nog door te sturen</h2>
+    <p class="hint">Aankomst tot en met vandaag, nog geen markering.<% if (sibaFrom) { %> Geteld vanaf <%= fmtDate(sibaFrom) %>.<% } %></p>
+    <% if (!open.length) { %>
+      <p class="dash-empty">Alles is doorgestuurd.</p>
+    <% } else { %>
+      <ul class="dash-list">
+        <% open.slice(0, MAX).forEach(b => { %>
+          <li>
+            <span class="dash-day"><%= fmtDate(b.arrival) %></span>
+            <div class="dash-grow">
+              <a class="dash-title" href="<%= url('/bookings/' + encodeURIComponent(b.id) + '/guests') %>"><%= b.guestName || 'Onbekende gast' %></a>
+              <span class="sub"><%= b.apartment %> · <%- include('../partials/checkin-badge', { c: b.checkin }) %></span>
+            </div>
+            <%- include('../partials/sent-actions', { b, back: '/siba', compact: true }) %>
+          </li>
+        <% }) %>
+      </ul>
+      <% if (open.length > MAX) { %><p class="dash-note">En nog <%= open.length - MAX %> meer. <a href="<%= url('/bookings?scope=all&siba=open') %>">Alles bekijken</a></p><% } %>
+    <% } %>
+  </section>
 
-<section class="card panel">
-  <h2>Tellen vanaf</h2>
-  <p class="hint">Boekingen met een aankomst vóór deze datum staan niet in “Nog niet doorgestuurd” op de landingspagina. Handig voor oude boekingen van voor de start van deze registratie.</p>
-  <form method="post" action="<%= url('/siba/settings') %>">
-    <div class="field-row">
-      <div class="field"><label for="sibaFrom">Datum</label><input id="sibaFrom" name="sibaFrom" type="date" value="<%= sibaFrom %>"></div>
-    </div>
-    <div class="actions-row"><button class="btn-contour" type="submit">Opslaan</button></div>
-  </form>
-</section>
-
-<section class="card panel">
-  <h2>Back-up</h2>
-  <p class="hint">Deze lijst staat nergens anders. Home Assistant neemt hem mee in een back-up van de add-on; je kunt hem ook zelf downloaden.</p>
-  <div class="actions-row"><a class="btn-contour small" href="<%= url('/siba/export') %>">Download als bestand</a></div>
-</section>
+  <section class="card panel" id="maanden">
+    <h2>Per maand</h2>
+    <p class="hint">Boekingen per aankomstmaand, laatste 12 maanden met boekingen.</p>
+    <% if (!months.length) { %>
+      <p class="dash-empty">Nog geen boekingen.</p>
+    <% } else { %>
+      <table class="mini">
+        <thead><tr><th>Maand</th><th class="num">Boekingen</th><th class="num">Doorgestuurd</th><th class="num">Overgeslagen</th><th class="num">Open</th></tr></thead>
+        <tbody>
+          <% months.forEach(m => { %>
+            <tr>
+              <td><%= fmtMonth(m.ym) %></td>
+              <td class="num"><%= m.total %></td>
+              <td class="num"><%= m.sent %></td>
+              <td class="num"><%= m.skipped %></td>
+              <td class="num"><% if (m.open) { %><span class="badge warn"><%= m.open %></span><% } else { %>0<% } %></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    <% } %>
+  </section>
+</div>
 <%- include('../partials/footer') %>

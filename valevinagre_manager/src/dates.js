@@ -72,4 +72,10 @@ function formatAgo(iso) {
   return formatDateTime(iso);
 }
 
-module.exports = { DATE_RE, isValidDate, diffDays, addDays, addMonths, today, formatDate, formatMoney, formatDateTime, formatAgo };
+// '2026-12' -> 'dec 2026'
+function monthLabel(ym) {
+  const [y, m] = String(ym).split('-').map(Number);
+  return m >= 1 && m <= 12 ? `${MONTHS[m - 1]} ${y}` : String(ym);
+}
+
+module.exports = { DATE_RE, isValidDate, diffDays, addDays, addMonths, today, formatDate, formatMoney, formatDateTime, formatAgo, monthLabel };

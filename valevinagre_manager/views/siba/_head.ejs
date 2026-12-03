@@ -1,0 +1,10 @@
+<div class="page-head">
+  <div>
+    <h1>SIBA</h1>
+    <p class="lead">Welke boekingen zijn bij SIBA ingediend? Dit staat alleen in deze add-on. De add-on verstuurt zelf niets.</p>
+  </div>
+</div>
+<nav class="tabs" aria-label="SIBA">
+  <a href="<%= url('/siba') %>" class="<%= tab === 'overview' ? 'active' : '' %>">Overzicht</a>
+  <a href="<%= url('/siba/config') %>" class="<%= tab === 'config' ? 'active' : '' %>">Config</a>
+</nav>

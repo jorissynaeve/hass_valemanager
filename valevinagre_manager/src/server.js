@@ -54,6 +54,7 @@ app.use((req, res, next) => {
   res.locals.fmtMoney = dates.formatMoney;
   res.locals.fmtDateTime = dates.formatDateTime;
   res.locals.fmtAgo = dates.formatAgo;
+  res.locals.fmtMonth = dates.monthLabel;
   next();
 });
 
