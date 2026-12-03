@@ -91,9 +91,10 @@ async function fetchApartments() {
 // Alle boekingen (verleden en toekomst), geannuleerde en geblokkeerde periodes niet.
 async function fetchBookings() {
   const today = dates.today();
+  // Zonder from/to geeft Smoobu (naar het schijnt) alleen toekomstige boekingen; daarom expliciet een ruime periode.
   const params = {
-    arrivalFrom: dates.addMonths(today, -36),
-    arrivalTo: dates.addMonths(today, 36),
+    from: dates.addMonths(today, -36),
+    to: dates.addMonths(today, 36),
     excludeBlocked: 'true',
     pageSize: 100,
   };

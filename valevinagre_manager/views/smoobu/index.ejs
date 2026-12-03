@@ -43,7 +43,7 @@
     </div>
   <% } %>
   <p class="hint">
-    <% if (cache.fetchedAt) { %><%= cache.bookings.length %> boekingen · <%= cache.apartments.length %> accommodaties · bijgewerkt <%= fmtAgo(cache.fetchedAt) %>. Daarna elke 15 minuten automatisch.<% } else { %>Nog niets opgehaald.<% } %>
+    <% if (cache.fetchedAt) { %><%= cache.bookings.length %> boekingen<% if (cache.bookings.length) { %> (<%= fmtDate(cache.bookings[0].arrival) %> t/m <%= fmtDate(cache.bookings[cache.bookings.length - 1].arrival) %>)<% } %> · <%= cache.apartments.length %> accommodaties · bijgewerkt <%= fmtAgo(cache.fetchedAt) %>. Daarna elke 15 minuten automatisch.<% } else { %>Nog niets opgehaald.<% } %>
   </p>
   <% if (cache.error) { %><p class="warn-text"><%= cache.error %></p><% } %>
 </section>
