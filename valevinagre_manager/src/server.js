@@ -44,6 +44,7 @@ app.use('/vendor/novnc', express.static(path.join(__dirname, '..', 'node_modules
 const NAV = [
   { href: '/', label: 'Home', key: 'home' },
   { href: '/bookings', label: 'Boekingen', key: 'bookings' },
+  { href: '/siba', label: 'SIBA', key: 'siba' },
   { href: '/smoobu', label: 'Smoobu', key: 'smoobu' },
 ];
 app.use((req, res, next) => {
@@ -61,6 +62,7 @@ app.get('/health', (req, res) => res.json({ status: 'ok' }));
 
 app.use('/', require('./routes/home'));
 app.use('/bookings', require('./routes/bookings'));
+app.use('/siba', require('./routes/siba'));
 app.use('/smoobu', require('./routes/smoobu'));
 
 app.use((req, res) => res.status(404).render('404', { title: 'Niet gevonden' }));

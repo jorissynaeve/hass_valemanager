@@ -621,3 +621,6 @@ td.ua { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; }
 .dash-list li > .inline-form { flex-wrap: nowrap; }
 .dash-list li { flex-wrap: wrap; }
 .dash-list li .dash-grow { flex: 1 1 11rem; }
+a.tile { text-decoration: none; color: var(--ink); }
+a.tile:hover { border-color: var(--accent); }
+a.tile.attention { border-color: var(--highlight); box-shadow: inset 0 3px 0 var(--highlight), var(--shadow); }

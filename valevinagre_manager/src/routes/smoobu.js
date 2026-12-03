@@ -4,8 +4,6 @@ const router = require('express').Router();
 const store = require('../store');
 const api = require('../smoobuApi');
 const web = require('../web');
-const sent = require('../sent');
-const dates = require('../dates');
 
 const back = (req, res, msg, err = false) => res.redirect(`${req.base}/smoobu?${err ? 'err' : 'msg'}=${encodeURIComponent(msg)}`);
 
@@ -17,9 +15,6 @@ router.get('/', (req, res) => {
     hasKey: !!apiKey, hasSecret: !!apiSecret, keyHint: apiKey ? `…${apiKey.slice(-4)}` : '',
     webState: store.web(), job: web.job, loggingIn: web.isLoggingIn(), busy: web.isBusy(),
     checkinCount: Object.values(store.checkins()).filter((c) => c.status === 'ok').length,
-    sibaFrom: store.settings().sibaFrom || '',
-    sentCount: Object.values(store.sent()).filter((s) => s.state === 'sent').length,
-    skippedCount: Object.values(store.sent()).filter((s) => s.state === 'skipped').length,
     msg: String(req.query.msg || ''), err: String(req.query.err || ''),
   });
 });
@@ -58,28 +53,6 @@ router.post('/check', async (req, res) => {
 
 router.get('/status', (req, res) => {
   res.json({ job: web.job, loggingIn: web.isLoggingIn(), busy: web.isBusy() });
-});
-
-// ---- doorgestuurd naar SIBA: alles staat in de add-on zelf (/data/sent.json)
-// 'Tellen vanaf': boekingen met een aankomst vóór deze datum komen niet in de lijst "nog door te sturen".
-router.post('/sent/settings', (req, res) => {
-  const from = String(req.body.sibaFrom || '').trim();
-  if (from && !dates.isValidDate(from)) return back(req, res, 'Ongeldige datum bij “Tellen vanaf”.', true);
-  store.saveSettings({ ...store.settings(), sibaFrom: from });
-  return back(req, res, from ? `Boekingen vanaf ${dates.formatDate(from)} worden meegeteld.` : 'Alle boekingen worden meegeteld.');
-});
-
-// Back-up: de volledige registratie als bestand (JSON)
-router.get('/sent/export', (req, res) => {
-  res.setHeader('Content-Disposition', 'attachment; filename="siba-doorgestuurd.json"');
-  res.json(store.sent());
-});
-
-router.post('/sent/import', (req, res) => {
-  const ids = sent.parseIds(req.body.ids);
-  if (!ids.length) return back(req, res, 'Geen boeking-id’s gevonden in de tekst.', true);
-  const added = sent.addSent(ids, 'import');
-  return back(req, res, `${ids.length} id's gelezen, ${added} nieuw als doorgestuurd gemarkeerd.`);
 });
 
 // ---- login in de remote browser

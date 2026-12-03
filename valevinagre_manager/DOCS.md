@@ -27,6 +27,6 @@ De add-on houdt zelf bij welke boekingen bij SIBA zijn ingediend (`/data/sent.js
 - Per boeking (tab *Gegevens* of *Gasten*, of op de landingspagina): **Doorgestuurd**, **Overslaan** (niet nodig, bv. eigenaar of test) of **Weer openzetten**.
 - De landingspagina toont alle boekingen met aankomst tot en met vandaag die nog niet doorgestuurd of overgeslagen zijn.
 - In de lijst *Boekingen* filter je op SIBA-status.
-- Menu *Smoobu*: een bestaande lijst id's **eenmalig plakken** (overnemen), een datum **Tellen vanaf** voor oude boekingen, en een **back-up** als bestand.
+- Menu *SIBA*: een bestaande lijst id's **eenmalig plakken** (overnemen), een datum **Tellen vanaf** voor oude boekingen, en een **back-up** als bestand.
 - Deze lijst staat nergens anders. Home Assistant neemt de add-on-data mee in een gewone back-up.
 - De add-on verstuurt zelf niets naar SIBA: dit is administratie.
