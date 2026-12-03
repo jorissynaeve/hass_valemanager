@@ -19,6 +19,7 @@ const BASE = 'https://login.smoobu.com';
 const CHROMIUM = process.env.CHROMIUM_PATH || '/usr/bin/chromium';
 const DISPLAY = ':99';
 const VNC_PORT = 5900;
+const CDP_PORT = 9222; // alleen op 127.0.0.1; Chromium bindt de debugpoort nooit aan andere interfaces
 const SCREEN = { width: 1280, height: 800 };
 const CHROMIUM_ARGS = ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu', '--no-first-run', '--no-default-browser-check'];
 
@@ -39,6 +40,8 @@ function clearProfileLocks() {
 // ---------------------------------------------------------------- één gebruiker van de browser tegelijk
 let busy = null; // 'login' | 'refresh' | 'check' | null
 
+const isSmoobuCookie = (c) => /(^|.)smoobu.com$/.test(String(c.domain || '').replace(/^./, ''));
+
 // ---------------------------------------------------------------- headless sessie
 async function withPage(fn) {
   clearProfileLocks();
@@ -49,8 +52,14 @@ async function withPage(fn) {
     viewport: SCREEN,
   });
   try {
+    // Sessiecookies (zonder vervaldatum) bewaart Chromium niet in het profiel; daarom houden we zelf een kopie bij.
+    const saved = store.cookies();
+    if (saved.length) await ctx.addCookies(saved).catch((err) => console.warn('[web] cookies injecteren mislukt:', err.message));
     const page = ctx.pages()[0] || await ctx.newPage();
-    return await fn(page);
+    const result = await fn(page);
+    const fresh = (await ctx.cookies().catch(() => [])).filter(isSmoobuCookie);
+    if (fresh.length) store.saveCookies(fresh); // ververst (bv. roterende tokens)
+    return result;
   } finally {
     await ctx.close().catch(() => {});
   }
@@ -239,10 +248,12 @@ async function startLogin() {
     // x11vnc luistert alleen op 127.0.0.1; de buitenwereld bereikt het enkel via onze websocket-brug (achter ingress).
     const vnc = spawn('x11vnc', ['-display', DISPLAY, '-rfbport', String(VNC_PORT), '-localhost', '-nopw', '-forever', '-shared', '-noxdamage', '-quiet'], { stdio });
     if (!await waitFor(() => portOpen(VNC_PORT), 8000)) throw new Error('x11vnc start niet.');
-    // Gewone Chromium, bewust zonder Playwright/CDP: zo ziet reCAPTCHA geen automatisering.
+    // Gewone Chromium, zonder Playwright en zonder automatiseringsvlaggen: zo ziet reCAPTCHA geen automatisering.
+    // De debugpoort gebruiken we pas bij 'Ik ben ingelogd' om de cookies uit te lezen.
     const chrome = spawn(CHROMIUM, [
       ...CHROMIUM_ARGS, `--user-data-dir=${store.PROFILE_DIR}`, `--window-size=${SCREEN.width},${SCREEN.height}`,
-      '--window-position=0,0', '--start-maximized', '--lang=en', '--test-type', `${BASE}/en/login`,
+      '--window-position=0,0', '--start-maximized', '--lang=en', '--test-type',
+      `--remote-debugging-port=${CDP_PORT}`, `${BASE}/en/login`,
     ], { env, stdio: ['ignore', 'ignore', 'ignore'] });
     login = { procs: { xvfb, vnc, chrome }, startedAt: new Date().toISOString(), finishing: false };
     chrome.once('exit', () => { if (login && !login.finishing) finishLogin().catch(() => {}); });
@@ -268,10 +279,37 @@ async function teardownLogin() {
 }
 
 // Browser afsluiten (cookies bewaren) en controleren of de sessie werkt.
+async function captureCookies() {
+  let browser;
+  try {
+    browser = await chromium.connectOverCDP(`http://127.0.0.1:${CDP_PORT}`, { timeout: 8000 });
+    const all = await browser.contexts()[0].cookies();
+    const cookies = all.filter(isSmoobuCookie);
+    const session = cookies.filter((c) => !(c.expires > 0)).length;
+    console.log(`[web] login: ${cookies.length} Smoobu-cookies (${session} sessiecookies): ${cookies.map((c) => c.name).join(', ')}`);
+    if (cookies.length) store.saveCookies(cookies);
+    return { count: cookies.length, session };
+  } catch (err) {
+    console.warn('[web] cookies uitlezen mislukt:', err.message);
+    return null;
+  } finally {
+    await browser?.close().catch(() => {});
+  }
+}
+
+// Cookies uit de login-browser overnemen, de browser afsluiten en controleren of de sessie werkt.
 async function finishLogin() {
   if (!login) return check();
+  login.finishing = true;
+  const info = await captureCookies();
   await teardownLogin();
-  return check();
+  const result = await check();
+  if (!result.ok) {
+    const detail = info ? ` (${info.count} Smoobu-cookies ontvangen)` : ' (cookies uitlezen uit de browser mislukte)';
+    result.message = `${result.message}${detail}`;
+    setWeb({ message: result.message });
+  }
+  return result;
 }
 
 async function cancelLogin() {

@@ -43,6 +43,10 @@ module.exports = {
   checkins: () => load('checkins', {}),
   saveCheckins: (v) => save('checkins', v),
 
+  // Smoobu-cookies uit de login (inclusief sessiecookies): geheim, net als de instellingen
+  cookies: () => load('cookies', []),
+  saveCookies: (v) => save('cookies', v),
+
   // { status: 'unknown'|'ok'|'expired'|'error', checkedAt, message, lastRefreshAt }
   web: () => load('web', { status: 'unknown', checkedAt: null, message: '', lastRefreshAt: null }),
   saveWeb: (v) => save('web', v),
