@@ -9,6 +9,7 @@ const store = require('./store');
 const dates = require('./dates');
 const api = require('./smoobuApi');
 const web = require('./web');
+const bookings = require('./bookings');
 
 const app = express();
 app.set('view engine', 'ejs');
@@ -48,7 +49,9 @@ const NAV = [
   { href: '/smoobu', label: 'Smoobu', key: 'smoobu' },
 ];
 app.use((req, res, next) => {
-  res.locals.nav = NAV;
+  // Rood bolletje bij SIBA: boekingen die nog doorgestuurd moeten worden (alleen voor echte pagina's, niet voor assets)
+  const toSend = bookings.toSend(bookings.all(), dates.today()).length;
+  res.locals.nav = NAV.map((n) => ({ ...n, badge: n.key === 'siba' ? toSend : 0 }));
   res.locals.current = req.path.split('/')[1] || 'home';
   res.locals.fmtDate = dates.formatDate;
   res.locals.fmtMoney = dates.formatMoney;

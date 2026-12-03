@@ -640,3 +640,8 @@ table.mini td { border-top: 1px solid var(--line); }
   table.mini th, table.mini td { padding: .5rem .25rem; }
   table.mini td:first-child { white-space: nowrap; }
 }
+/* vier menu-items (Home, Boekingen, SIBA, Smoobu): op telefoon in één rij */
+@media (max-width: 559px) {
+  .mainnav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .mainnav a { font-size: .92rem; padding: .6rem .1rem; }
+}
