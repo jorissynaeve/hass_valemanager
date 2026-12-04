@@ -4,6 +4,7 @@ const router = require('express').Router();
 const bookings = require('../bookings');
 const dates = require('../dates');
 const store = require('../store');
+const charge = require('../charge');
 const web = require('../web');
 const { describeGuest } = require('../checkin');
 const sent = require('../sent');
@@ -56,6 +57,7 @@ function detail(view, tab) {
       guests: (record?.guests || []).map(describeGuest),
       conversion: tab === 'guests' && record?.guests?.length ? convert(booking, record) : null,
       job: web.job, webState: store.web(), loggingIn: web.isLoggingIn(),
+      chargeLinked: charge.houseOf(booking.apartmentId) !== null, chargeUrl: charge.publicLink(booking.id),
       msg: String(req.query.msg || ''), err: String(req.query.err || ''),
     });
   };

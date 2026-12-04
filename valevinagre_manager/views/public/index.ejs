@@ -1,0 +1,18 @@
+<%- include('_top', { pageTitle: t('title') }) %>
+<div class="page-head">
+  <div>
+    <h1><%= t('title') %></h1>
+    <p class="lead"><%= t('index_lead') %></p>
+  </div>
+</div>
+<% if (error) { %><div class="errors" role="alert"><p><%= t('err_digits') %></p></div><% } %>
+<section class="card panel">
+  <form method="get" action="/">
+    <div class="field">
+      <label for="id"><%= t('booking_number') %></label>
+      <input id="id" name="id" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="off" required autofocus value="<%= value %>">
+    </div>
+    <div class="actions-row"><button class="btn" type="submit"><%= t('show') %></button></div>
+  </form>
+</section>
+<%- include('_bottom') %>

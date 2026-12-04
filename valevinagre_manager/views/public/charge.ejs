@@ -1,0 +1,60 @@
+<%- include('_top', { pageTitle: t('title') }) %>
+<div class="page-head">
+  <div>
+    <p class="crumb"><a href="/"><%= t('other_number') %></a></p>
+    <h1><%= t('title') %></h1>
+    <p class="lead"><%= booking.apartment %> · <%= fmt.date(booking.arrival) %> → <%= fmt.date(booking.departure) %> · <%- t('booking_ref', { id: '<code>' + booking.id + '</code>' }) %></p>
+  </div>
+</div>
+
+<% if (!linked) { %>
+  <div class="empty">
+    <h2><%= t('no_data_title') %></h2>
+    <p><%= t('no_data_text') %></p>
+  </div>
+<% } else { %>
+  <% if (truncated) { %><div class="errors" role="alert"><p><%= t('truncated') %></p></div><% } %>
+
+  <div class="tiles" role="group" aria-label="<%= t('totals') %>">
+    <div class="card tile"><span><%= t('sessions') %></span><b><%= sessions.length %></b></div>
+    <div class="card tile"><span><%= t('charged') %></span><b><%= fmt.number(totals.kwh) %></b><small>kWh</small></div>
+    <div class="card tile"><span><%= t('cost') %></span><b><%= fmt.money(totals.cost) %></b></div>
+  </div>
+
+  <% if (active.length) { %>
+    <div class="flash" role="status">
+      <% active.forEach((s) => { %><%= t('active', { time: fmt.time(s.start) }) %><br><% }) %>
+    </div>
+  <% } %>
+
+  <% if (!sessions.length) { %>
+    <div class="empty">
+      <h2><%= t('none_title') %></h2>
+      <p><%= t('none_text', { from: fmt.time(window.start), to: fmt.time(window.end) }) %></p>
+    </div>
+  <% } else { %>
+    <div class="card table-card sessions">
+      <table>
+        <thead>
+          <tr><th><%= t('col_start') %></th><th class="meta"><%= t('col_duration') %></th><th class="meta"><%= t('col_energy') %></th><th class="meta"><%= t('col_rate') %></th><th class="uid"><%= t('cost') %></th></tr>
+        </thead>
+        <tbody>
+          <% sessions.forEach((s) => { %>
+            <tr>
+              <td class="name"><%= fmt.time(s.start) %></td>
+              <td class="meta" data-label="<%= t('col_duration') %>"><%= fmt.duration(s.seconds) %></td>
+              <td class="meta" data-label="<%= t('col_energy') %>"><%= fmt.kwh(s.kwh) %></td>
+              <td class="meta" data-label="<%= t('col_rate') %>"><%= fmt.tariff(s.tariff) %></td>
+              <td class="uid"><%= s.cost == null ? '—' : fmt.money(s.cost) %></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <% if (totals.unknown) { %>
+      <p class="hint"><%= t(totals.unknown === 1 ? 'unknown_one' : 'unknown_other', { n: totals.unknown }) %></p>
+    <% } %>
+  <% } %>
+  <p class="hint"><%= t('shown_range', { from: fmt.time(window.start), to: fmt.time(window.end) }) %></p>
+<% } %>
+<%- include('_bottom') %>

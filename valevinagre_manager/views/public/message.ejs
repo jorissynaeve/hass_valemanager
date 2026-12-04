@@ -1,0 +1,7 @@
+<%- include('_top', { pageTitle: t(msg + '_title') }) %>
+<div class="empty">
+  <h2><%= t(msg + '_title') %></h2>
+  <p><%= t(msg + '_text') %></p>
+  <% if (locals.back) { %><a class="btn" href="/"><%= t('enter_number') %></a><% } %>
+</div>
+<%- include('_bottom') %>

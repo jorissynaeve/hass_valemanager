@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="<%= lang %>">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#56603a">
+  <title><%= pageTitle %> · Vale Vinagre</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/"><img src="/img/logo.png" alt="Vale Vinagre"><span class="brand-tag"><%= t('brand_tag') %></span></a>
+    <nav class="langs" aria-label="<%= t('language') %>">
+      <% langs.forEach((l) => { %><a href="?lang=<%= l.code %>" hreflang="<%= l.code %>" class="<%= l.code === lang ? 'active' : '' %>" <%- l.code === lang ? 'aria-current="true"' : '' %>><%= l.label %></a><% }) %>
+    </nav>
+  </div>
+</header>
+<main class="page public-page">

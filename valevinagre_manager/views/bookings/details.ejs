@@ -38,4 +38,17 @@
   <p class="hint"><a href="<%= url('/bookings/' + encodeURIComponent(booking.id) + '/guests') %>">Gastgegevens bekijken</a></p>
   <% if (booking.guestAppUrl) { %><p class="hint">Gastenapp: <a href="<%= booking.guestAppUrl %>" target="_blank" rel="noopener noreferrer"><%= booking.guestAppUrl %></a></p><% } %>
 </section>
+<section class="card panel">
+  <div class="checkin-head">
+    <h2>Laadsessies</h2>
+    <% if (chargeLinked) { %><span class="badge ok">Gekoppeld</span><% } else { %><span class="badge muted">Accommodatie niet gekoppeld</span><% } %>
+  </div>
+  <% if (!chargeLinked) { %>
+    <p class="hint">Koppel deze accommodatie aan een huis van Huisconfig onder <a href="<%= url('/laden') %>">Laden</a> om de laadsessies te tonen.</p>
+  <% } else if (chargeUrl) { %>
+    <p class="hint">Link voor de gast: <a href="<%= chargeUrl %>" target="_blank" rel="noopener noreferrer"><%= chargeUrl %></a></p>
+  <% } else { %>
+    <p class="hint">Stel onder <a href="<%= url('/laden') %>">Laden</a> het publieke adres in om hier de link voor de gast te tonen. Boekingsnummer: <code><%= booking.id %></code>.</p>
+  <% } %>
+</section>
 <%- include('../partials/footer') %>

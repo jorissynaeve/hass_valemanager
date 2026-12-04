@@ -718,3 +718,12 @@ input.pick, #pickall { width: 1.15rem; height: 1.15rem; accent-color: var(--acce
 .send-status.send-bad { border-color: #9b2c1f55; background: #9b2c1f12; }
 .send-status .hint { margin: .2rem 0; }
 .send-confirm { margin-top: 1.25rem; display: grid; gap: 1rem; }
+
+/* ---------- Publieke laadpagina ---------- */
+.public-page { max-width: 760px; }
+.public-page .tiles { margin-bottom: 1.25rem; }
+.public-page .crumb { margin: 0 0 .3rem; font-size: .92rem; }
+.sessions { margin-bottom: 1rem; }
+.public-page .hint { margin-top: .75rem; }
+td.uid { white-space: nowrap; text-align: right; }
+th.uid { text-align: right; }

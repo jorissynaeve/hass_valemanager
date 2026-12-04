@@ -5,6 +5,7 @@ RUN apk add --no-cache chromium xvfb x11vnc ttf-freefont font-noto-emoji tzdata 
 
 ENV NODE_ENV=production \
     PORT=8099 \
+    PUBLIC_PORT=8100 \
     DATA_DIR=/data \
     CHROMIUM_PATH=/usr/bin/chromium \
     PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 \
@@ -20,7 +21,7 @@ COPY src ./src
 COPY views ./views
 COPY public ./public
 
-EXPOSE 8099
+EXPOSE 8099 8100
 HEALTHCHECK --interval=60s --timeout=5s --start-period=10s \
   CMD wget -qO- http://127.0.0.1:8099/health || exit 1
 

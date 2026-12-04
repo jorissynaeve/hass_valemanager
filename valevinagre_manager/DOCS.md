@@ -26,7 +26,17 @@ De browser (Chromium, plus Xvfb en x11vnc bij het inloggen) heeft ruim 300 MB no
 ## Gegevens
 Alles staat in de `/data`-map van de add-on (`settings.json`, `bookings.json`, `checkins.json`, `chrome-profile/`). Dat zijn persoonsgegevens
 van gasten en een Smoobu-sessie: neem deze map niet mee in een gedeelde back-up zonder dat te willen.
-De add-on heeft geen eigen poort; hij is alleen bereikbaar via het Home Assistant-paneel (ingress).
+De beheer-UI heeft geen eigen poort; hij is alleen bereikbaar via het Home Assistant-paneel (ingress). Alleen de publieke laadpagina (zie hieronder) heeft een eigen poort.
+
+## Menu Laden: laadsessies per boeking (publieke pagina)
+Een kleine pagina waar een gast met het **boekingsnummer** (het Smoobu-id) de laadsessies van het eigen verblijf ziet: tijd, duur, kWh, tarief en kosten, met totalen. De sessies komen uit de add-on **Huisconfig** op dezelfde Home Assistant (alleen lezen, zonder token, via `http://172.30.32.1:8099/api/charge/sessions`).
+- **Koppeling:** een sessie kent geen boeking. Bij *Laden* kies je per accommodatie welk **huis** van Huisconfig de laadpaal start. De pagina toont de sessies van dat huis die **beginnen** tussen inchecken en uitchecken (tijden uit Smoobu, anders 15:00 en 11:00; tijdzone van de add-on, Europe/Lisbon). Een accommodatie zonder koppeling toont geen laadgegevens. Niet getoond: sessies met reden *niet gestart*. Een sessie die nog loopt staat als melding bovenaan en komt in de lijst als ze klaar is.
+- **Adres:** de pagina draait op poort **8100** (aanpasbaar bij *Configuratie → Netwerk* van de add-on), los van de beheer-UI. Alleen `/`, `/<boekingsnummer>` en de stijlbestanden zijn bereikbaar. Zet in je router een poortdoorverwijzing naar die poort van Home Assistant en vul bij *Laden* het publieke adres in; dan toont elke boeking de link voor de gast, bv. `http://jouw-adres:8100/12345678`.
+- **Talen:** Engels, Nederlands, Frans en Duits, net als de online check-in van de channel-manager (`src/publicI18n.js`). De taal volgt `?lang=xx`, daarna een cookie, daarna de browsertaal, anders Engels; rechtsboven staat een taalkeuze. Datums, bedragen en getallen krijgen de notatie van de gekozen taal. Een taal toevoegen: nieuw object in `DICT` en een regel in `LANGS`. De beheer-UI blijft Nederlands.
+- **Wat de gast ziet:** accommodatie, verblijfsperiode en de sessies. Geen naam, e-mail, badges of gegevens van andere huizen.
+- **Let op:** wie een boekingsnummer weet, ziet de sessies. Smoobu-nummers zijn doorlopende cijfers. Daarom is het aantal aanvragen per IP begrensd (60 per minuut; 10 onbekende nummers per 10 minuten), maar echt geheim is het nummer niet.
+- Huisconfig bewaart de laatste 500 sessies. Begint een verblijf vóór de oudste daarvan, dan toont de pagina een waarschuwing dat het overzicht onvolledig kan zijn.
+- Gegevens worden 30 seconden onthouden; is Huisconfig even niet bereikbaar, dan dient het laatste antwoord (tot 10 minuten oud).
 
 ## Menu SIBA: doorgestuurd bijhouden
 De add-on houdt zelf bij welke boekingen bij SIBA zijn ingediend (`/data/sent.json`, met automatische kopie `sent.bak.json`).
