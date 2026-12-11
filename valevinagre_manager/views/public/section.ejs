@@ -1,0 +1,12 @@
+<%- include('_top', { pageTitle: section.title }) %>
+<div class="page-head">
+  <div>
+    <p class="crumb"><a href="<%= home %>">← <%= t('p_back') %></a></p>
+    <h1><%= section.title %></h1>
+    <p class="lead"><%= booking.apartment %></p>
+  </div>
+</div>
+<article class="card panel rich">
+  <%- section.html %>
+</article>
+<%- include('_bottom') %>

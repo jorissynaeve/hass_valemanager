@@ -175,6 +175,10 @@ const DICT = {
   },
 };
 
+// Het gastenportaal heeft zijn eigen woordenlijst; bij dubbele sleutels wint die van het portaal (bv. brand_tag).
+const PORTAL = require('./portalI18n');
+for (const code of Object.keys(DICT)) Object.assign(DICT[code], PORTAL[code]);
+
 const isLang = (c) => LANGS.some((l) => l.code === c);
 const localeOf = (code) => (LANGS.find((l) => l.code === code) || LANGS[0]).locale;
 
@@ -202,11 +206,14 @@ function detectLang(req) {
 
 function translator(code) {
   const dict = DICT[code] || DICT[DEFAULT];
-  return function t(key, params = {}) {
+  function t(key, params = {}) {
     let s = dict[key] ?? DICT[DEFAULT][key] ?? key;
     for (const [k, v] of Object.entries(params)) s = s.replaceAll(`{${k}}`, String(v));
     return s;
-  };
+  }
+  // t.plural('p_nights', 3) -> sleutel 'p_nights_other' met {n} = 3
+  t.plural = (key, n, params = {}) => t(`${key}_${n === 1 ? 'one' : 'other'}`, { n, ...params });
+  return t;
 }
 
 // Datum, tijd, bedrag en getallen in de notatie van de gekozen taal. Tijdzone: die van de server (Europe/Lisbon).

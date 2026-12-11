@@ -1,7 +1,7 @@
 <%- include('_top', { pageTitle: t('title') }) %>
 <div class="page-head">
   <div>
-    <p class="crumb"><a href="/"><%= t('other_number') %></a></p>
+    <% if (portalHref) { %><p class="crumb"><a href="<%= portalHref %>">← <%= t('p_back_portal') %></a></p><% } else { %><p class="crumb"><a href="/"><%= t('other_number') %></a></p><% } %>
     <h1><%= t('title') %></h1>
     <p class="lead"><%= booking.apartment %> · <%= fmt.date(booking.arrival) %> → <%= fmt.date(booking.departure) %> · <%- t('booking_ref', { id: '<code>' + booking.id + '</code>' }) %></p>
   </div>

@@ -1,14 +1,20 @@
 'use strict';
 
-// Kleine publieke pagina: laadsessies van één boeking, op basis van het boeking-id.
+// Publieke gastenpagina's op een eigen poort:
+//  - het gastenportaal (`/?token=…&bookingId=…`, zelfde vorm als de gastenapp van Smoobu): boeking, online check-in en gastgids;
+//  - de laadsessies van één boeking, op basis van het boeking-id (`/<id>`), zoals het altijd al was.
 // Een aparte server op een eigen poort (PUBLIC_PORT): de beheer-UI (ingress) is nooit via deze poort bereikbaar.
-// Alleen leesbare, niet-geheime gegevens: geen gastnaam, geen e-mail, geen badges of namen van andere huizen.
+// De laadpagina toont alleen niet-geheime gegevens (geen naam, geen e-mail, geen badges of namen van andere huizen).
+// Het portaal toont gegevens van de gast zelf en vraagt daarom het token van de boeking: een boekingsnummer is te raden.
 
 const path = require('node:path');
 const express = require('express');
 const store = require('./store');
 const i18n = require('./publicI18n');
 const charge = require('./charge');
+const portal = require('./portal');
+const bookings = require('./bookings');
+const dates = require('./dates');
 const { counter } = require('./ratelimit');
 
 const ROOT = path.join(__dirname, '..');
@@ -38,6 +44,13 @@ function createApp() {
     res.locals.langs = i18n.LANGS;
     res.locals.t = i18n.translator(code);
     res.locals.fmt = i18n.formatters(code);
+    // Taalwissel behoudt de rest van de query (token, boeking, onderdeel)
+    res.locals.langHref = (to) => {
+      const q = new URLSearchParams();
+      for (const [k, v] of Object.entries(req.query)) if (k !== 'lang' && typeof v === 'string') q.set(k, v);
+      q.set('lang', to);
+      return `?${q}`;
+    };
     next();
   });
 
@@ -61,7 +74,75 @@ function createApp() {
   app.get('/favicon.ico', (req, res) => res.status(204).end());
   app.get('/health', (req, res) => res.json({ status: 'ok' }));
 
-  app.get('/', (req, res) => {
+  // Boeking van het portaal: boekingsnummer + token moeten kloppen. Elke mislukking telt mee tegen het raden;
+  // 'onbekende boeking' en 'verkeerd token' zijn voor de bezoeker niet te onderscheiden.
+  function portalBooking(req, res) {
+    const ip = String(req.socket.remoteAddress || '');
+    if (misses.count(ip) >= MISSES.max) { tooMany(req, res, misses.retryAfter(ip)); return null; }
+    const id = req.query.bookingId;
+    const booking = typeof id === 'string' && /^\d{1,12}$/.test(id) ? bookings.find(id) : null;
+    if (!booking || !portal.verify(booking, req.query.token)) {
+      misses.add(ip);
+      message(res, 404, 'p_invalid');
+      return null;
+    }
+    return booking;
+  }
+
+  // Verloop van het verblijf voor de kop van het portaal.
+  function stayOf(booking, today) {
+    const total = Math.max(1, dates.diffDays(booking.arrival, booking.departure));
+    if (today < booking.arrival) return { phase: 'before', days: dates.diffDays(today, booking.arrival), total };
+    if (today > booking.departure) return { phase: 'after', total };
+    return { phase: 'during', night: Math.min(total, dates.diffDays(booking.arrival, today) + 1), total };
+  }
+
+  // Online check-in: alleen tot en met de dag van vertrek, en alleen als we de stand van zaken kennen.
+  function checkinOf(booking, today) {
+    if (today > booking.departure) return null;
+    const c = booking.checkin;
+    if (c.state === 'ok') return { state: 'done', guests: c.guests };
+    if (c.state === 'partial') return { state: 'partial', done: c.complete, total: c.guests };
+    if (c.state === 'nolink' || c.state === 'empty') return { state: 'todo' };
+    return null; // 'unknown': nog niet opgehaald; liever niets zeggen dan iets verkeerds
+  }
+
+  function portalPage(req, res) {
+    const booking = portalBooking(req, res);
+    if (!booking) return undefined;
+    const { lang, fmt } = res.locals;
+    const home = portal.path(booking);
+    const vars = portal.variables(booking, fmt);
+    const sections = portal.visibleFor(booking).map((s) => portal.localize(s, lang));
+    const common = { brandHref: home, home, booking: { id: booking.id, apartment: booking.apartment } };
+
+    if (req.query.section !== undefined) {
+      const s = sections.find((x) => x.id === String(req.query.section));
+      if (!s) return res.redirect(home);
+      return res.render('public/section', { ...common, section: { title: s.title, html: portal.renderBody(s.body, vars) } });
+    }
+
+    const today = dates.today();
+    return res.render('public/portal', {
+      ...common,
+      guide: sections.map((s) => ({ title: s.title, href: `${home}&section=${encodeURIComponent(s.id)}` })),
+      chargeHref: charge.houseOf(booking.apartmentId) !== null ? `/${encodeURIComponent(booking.id)}?token=${encodeURIComponent(portal.tokenOf(booking))}` : '',
+      smoobuHref: portal.smoobuUrl(booking),
+      stay: stayOf(booking, today),
+      checkin: checkinOf(booking, today),
+      view: {
+        guest: portal.firstName(booking.guestName), apartment: booking.apartment, id: booking.id,
+        arrival: booking.arrival, departure: booking.departure, nights: booking.nights, adults: booking.adults, children: booking.children,
+        checkInTime: portal.clockText(booking.checkIn), checkOutTime: portal.clockText(booking.checkOut),
+        email: booking.email, phone: booking.phone, price: booking.price,
+      },
+    });
+  }
+
+  app.get('/', (req, res, next) => {
+    if (req.query.bookingId !== undefined || req.query.token !== undefined) {
+      try { return portalPage(req, res); } catch (err) { return next(err); }
+    }
     if (req.query.id === undefined) return res.render('public/index', { error: false, value: '' });
     const id = String(req.query.id).trim();
     if (/^\d{1,12}$/.test(id)) return res.redirect(`/${id}`);
@@ -88,7 +169,10 @@ function createApp() {
         res.set('Retry-After', '60');
         return message(res, 503, 'unavailable');
       }
+      // Komt de gast uit het portaal (geldig token), dan een link terug; een verkeerd token negeren we gewoon.
+      const portalHref = typeof req.query.token === 'string' && portal.verify(booking, req.query.token) ? portal.path(booking) : '';
       return res.render('public/charge', {
+        portalHref, brandHref: portalHref || '/',
         booking: { id: booking.id, apartment: booking.apartment, arrival: booking.arrival, departure: booking.departure }, ...result,
       });
     } catch (err) {

@@ -21,7 +21,7 @@ function load(name, fallback) {
 }
 
 // Bestanden die NIET uit Smoobu terug te halen zijn: bij elke wijziging bewaren we de vorige versie als .bak.json.
-const IRREPLACEABLE = new Set(['sent', 'settings', 'overrides']);
+const IRREPLACEABLE = new Set(['sent', 'settings', 'overrides', 'portal']);
 
 function save(name, value) {
   memory.set(name, value);
@@ -63,6 +63,10 @@ module.exports = {
   // [{ id, name, at, env, status, message, errors, raw, xml }]: wat er naar SIBA verstuurd is en wat SIBA antwoordde (nieuwste eerst)
   sendLog: () => load('sendlog', []),
   saveSendLog: (v) => save('sendlog', v),
+
+  // { sections: [{ id, title, body, apartments: [id], tr: { [taal]: { title, body } } }] }: inhoud van de gastgids op het gastenportaal
+  portal: () => load('portal', { sections: [] }),
+  savePortal: (v) => save('portal', v),
 
   // Smoobu-cookies uit de login (inclusief sessiecookies): geheim, net als de instellingen
   cookies: () => load('cookies', []),

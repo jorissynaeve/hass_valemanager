@@ -1,0 +1,79 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <h1>Portaal</h1>
+    <p class="lead">Het gastenportaal: de gast ziet zijn boeking, de online check-in en de gastgids die je hieronder beheert. Alleen lezen voor de gast.</p>
+  </div>
+  <a class="btn" href="<%= url('/portal/new') %>">Nieuwe sectie</a>
+</div>
+
+<% if (msg) { %><div class="flash" role="status"><%= msg %></div><% } %>
+<% if (err) { %><div class="errors" role="alert"><p><%= err %></p></div><% } %>
+
+<section class="card panel">
+  <h2>Gastgids</h2>
+  <p class="hint">
+    Elke sectie is één tegel op het portaal. Kies per sectie voor welke accommodaties ze geldt, en voeg eventueel vertalingen toe
+    (EN, NL, FR, DE); zonder vertaling ziet de gast de standaardtekst. Smoobu geeft zijn gastgids niet vrij, dus de teksten plak je hier eenmalig over.
+  </p>
+  <% if (!sections.length) { %>
+    <p class="hint">Nog geen secties.</p>
+  <% } else { %>
+    <ol class="sect-list">
+      <% sections.forEach((s, i) => { %>
+        <li>
+          <div class="grow">
+            <b><a href="<%= url('/portal/' + encodeURIComponent(s.id)) %>"><%= s.title %></a></b>
+            <span class="hint"><%= s.scope %><% const langsDone = Object.keys(s.tr || {}); if (langsDone.length) { %> · vertaald: <%= langsDone.join(', ').toUpperCase() %><% } %></span>
+          </div>
+          <div class="row-actions">
+            <form method="post" action="<%= url('/portal/' + encodeURIComponent(s.id) + '/move') %>"><input type="hidden" name="dir" value="up"><button class="btn-contour small" type="submit" <%= i === 0 ? 'disabled' : '' %> aria-label="Omhoog">↑</button></form>
+            <form method="post" action="<%= url('/portal/' + encodeURIComponent(s.id) + '/move') %>"><input type="hidden" name="dir" value="down"><button class="btn-contour small" type="submit" <%= i === sections.length - 1 ? 'disabled' : '' %> aria-label="Omlaag">↓</button></form>
+            <a class="btn-contour small" href="<%= url('/portal/' + encodeURIComponent(s.id)) %>">Bewerken</a>
+          </div>
+        </li>
+      <% }) %>
+    </ol>
+  <% } %>
+</section>
+
+<section class="card panel">
+  <h2>Links voor de gast</h2>
+  <p class="hint">
+    De link heeft dezelfde vorm als die van de gastenapp van Smoobu (<code>/?token=…&amp;bookingId=…</code>) en gebruikt het token dat Smoobu bij de boeking geeft.
+    Alleen met dat token ziet de gast zijn gegevens; het boekingsnummer alleen toont enkel de laadsessies.
+    <% if (!publicUrl) { %>Stel het publieke adres in onder <a href="<%= url('/laden') %>">Laden</a> om hier volledige links te zien.<% } %>
+  </p>
+  <% if (!samples.length) { %>
+    <p class="hint">Nog geen boekingen opgehaald.</p>
+  <% } else { %>
+    <ul class="sect-list">
+      <% samples.forEach(({ b, link, path }) => { %>
+        <li>
+          <div class="grow">
+            <b><a href="<%= url('/bookings/' + encodeURIComponent(b.id)) %>"><%= b.guestName || ('Boeking ' + b.id) %></a></b>
+            <span class="hint"><%= b.apartment %> · <%= fmtDate(b.arrival) %> → <%= fmtDate(b.departure) %></span>
+          </div>
+          <div class="hint">
+            <% if (link) { %><a href="<%= link %>" target="_blank" rel="noopener noreferrer">Portaal openen</a>
+            <% } else if (path) { %>Link: <code><%= path %></code>
+            <% } else { %>Geen Smoobu-token bekend<% } %>
+          </div>
+        </li>
+      <% }) %>
+    </ul>
+    <p class="hint">Bij elke boeking staat de link ook op de detailpagina.</p>
+  <% } %>
+</section>
+
+<section class="card panel">
+  <h2>Teksten personaliseren</h2>
+  <p class="hint">
+    In titel en tekst vul je per boeking automatisch in: <code>{guest}</code> (voornaam), <code>{name}</code>, <code>{arrival}</code>, <code>{departure}</code>,
+    <code>{checkin}</code> en <code>{checkout}</code> (tijdstippen), <code>{apartment}</code> en <code>{id}</code>. Bijvoorbeeld:
+    <em>Dit wachtwoord geldt van {arrival} tot {departure}.</em><br>
+    Opmaak: een lege regel begint een nieuwe alinea, een regel met <code>- </code> is een opsommingsteken, een regel met <code># </code> een tussenkopje.
+    Webadressen en e-mailadressen worden vanzelf links.
+  </p>
+</section>
+<%- include('../partials/footer') %>

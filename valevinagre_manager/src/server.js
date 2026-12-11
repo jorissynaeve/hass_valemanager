@@ -46,6 +46,7 @@ const NAV = [
   { href: '/', label: 'Home', key: 'home' },
   { href: '/bookings', label: 'Boekingen', key: 'bookings' },
   { href: '/siba', label: 'SIBA', key: 'siba' },
+  { href: '/portal', label: 'Portaal', key: 'portal' },
   { href: '/laden', label: 'Laden', key: 'laden' },
   { href: '/smoobu', label: 'Smoobu', key: 'smoobu' },
 ];
@@ -72,6 +73,7 @@ app.get('/health', (req, res) => res.json({ status: 'ok' }));
 app.use('/', require('./routes/home'));
 app.use('/bookings', require('./routes/bookings'));
 app.use('/siba', require('./routes/siba'));
+app.use('/portal', require('./routes/portal'));
 app.use('/laden', require('./routes/laden'));
 app.use('/smoobu', require('./routes/smoobu'));
 
@@ -99,10 +101,10 @@ server.on('upgrade', (req, socket, head) => {
   });
 });
 
-// ---------------------------------------------------------------- publieke laadpagina (aparte poort, los van de beheer-UI)
+// ---------------------------------------------------------------- gastenportaal en laadpagina (aparte poort, los van de beheer-UI)
 // De poort staat in config.yaml onder 'ports'; zonder doorverwijzing in de router blijft hij intern.
 const publicPort = Number(process.env.PUBLIC_PORT) || 8100;
-require('./public').createApp().listen(publicPort, () => console.log(`[vv-manager] publieke laadpagina op poort ${publicPort}`));
+require('./public').createApp().listen(publicPort, () => console.log(`[vv-manager] publiek gastenportaal en laadpagina op poort ${publicPort}`));
 
 // ---------------------------------------------------------------- start
 const port = Number(process.env.PORT) || 8099;

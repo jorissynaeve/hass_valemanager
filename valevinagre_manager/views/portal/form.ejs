@@ -1,0 +1,74 @@
+<%- include('../partials/header') %>
+<div class="page-head">
+  <div>
+    <p class="crumb"><a href="<%= url('/portal') %>">Portaal</a></p>
+    <h1><%= section.id ? 'Sectie bewerken' : 'Nieuwe sectie' %></h1>
+  </div>
+</div>
+
+<% if (err) { %><div class="errors" role="alert"><p><%= err %></p></div><% } %>
+
+<form method="post" action="<%= url('/portal/save') %>">
+  <input type="hidden" name="id" value="<%= section.id %>">
+
+  <section class="card panel">
+    <h2>Inhoud</h2>
+    <div class="field">
+      <label for="title">Titel</label>
+      <input id="title" name="title" type="text" maxlength="<%= limits.title %>" required value="<%= section.title %>" placeholder="WiFi">
+    </div>
+    <div class="field">
+      <label for="body">Tekst (standaard, voor elke taal zonder vertaling)</label>
+      <textarea id="body" name="body" rows="12" maxlength="<%= limits.body %>"><%= section.body %></textarea>
+      <p class="hint">Lege regel = nieuwe alinea · <code>- </code> = opsomming · <code># </code> = tussenkopje · <code>{guest}</code>, <code>{arrival}</code>, <code>{departure}</code>, … worden per boeking ingevuld.</p>
+    </div>
+  </section>
+
+  <section class="card panel">
+    <h2>Voor welke accommodaties?</h2>
+    <p class="hint">Niets aanvinken = alle accommodaties.</p>
+    <% if (!apartments.length) { %>
+      <p class="hint">Er zijn nog geen accommodaties uit Smoobu opgehaald; de sectie geldt dan voor alle.</p>
+    <% } else { %>
+      <div class="check-list">
+        <% apartments.forEach((a) => { %>
+          <label><input type="checkbox" name="apartments" value="<%= a.id %>" <%= section.apartments.includes(String(a.id)) ? 'checked' : '' %>><%= a.name %></label>
+        <% }) %>
+      </div>
+    <% } %>
+  </section>
+
+  <section class="card panel">
+    <h2>Vertalingen</h2>
+    <p class="hint">Optioneel. Wat je leeg laat, valt terug op de standaardtekst hierboven.</p>
+    <% langs.forEach((l) => { const tr = section.tr[l.code] || {}; %>
+      <details class="translation" <%= (tr.title || tr.body) ? 'open' : '' %>>
+        <summary><%= l.label %><%= (tr.title || tr.body) ? ' · ingevuld' : '' %></summary>
+        <div class="field">
+          <label for="tr_<%= l.code %>_title">Titel (<%= l.label %>)</label>
+          <input id="tr_<%= l.code %>_title" name="tr_<%= l.code %>_title" type="text" maxlength="<%= limits.title %>" value="<%= tr.title || '' %>">
+        </div>
+        <div class="field">
+          <label for="tr_<%= l.code %>_body">Tekst (<%= l.label %>)</label>
+          <textarea id="tr_<%= l.code %>_body" name="tr_<%= l.code %>_body" rows="8" maxlength="<%= limits.body %>"><%= tr.body || '' %></textarea>
+        </div>
+      </details>
+    <% }) %>
+  </section>
+
+  <div class="actions-row">
+    <button class="btn" type="submit">Opslaan</button>
+    <a class="btn-contour" href="<%= url('/portal') %>">Annuleren</a>
+  </div>
+</form>
+
+<% if (section.id) { %>
+  <section class="card panel danger-zone">
+    <h2>Verwijderen</h2>
+    <p class="hint">De sectie verdwijnt voor alle gasten. Dit kan niet ongedaan gemaakt worden.</p>
+    <form method="post" action="<%= url('/portal/' + encodeURIComponent(section.id) + '/delete') %>">
+      <button class="btn-danger" type="submit">Sectie verwijderen</button>
+    </form>
+  </section>
+<% } %>
+<%- include('../partials/footer') %>

@@ -1,0 +1,72 @@
+<%- include('_top', { pageTitle: t('p_title') }) %>
+<%
+  const b = view;
+  const nightsText = t.plural('p_nights', b.nights);
+  const hero = stay.phase === 'during' ? t('p_stay_night', { n: stay.night, total: stay.total })
+    : stay.phase === 'before' ? (stay.days === 0 ? t('p_stay_today') : stay.days === 1 ? t('p_stay_tomorrow') : t('p_stay_soon', { n: stay.days }))
+    : t('p_stay_after');
+  const heroMsg = stay.phase === 'during' ? t('p_msg_during') : stay.phase === 'before' ? t('p_msg_before') : t('p_msg_after');
+  const guests = [b.adults ? t.plural('p_adults', b.adults) : '', b.children ? t.plural('p_children', b.children) : ''].filter(Boolean).join(' · ');
+%>
+
+<section class="portal-hero">
+  <span class="pill"><%= hero %></span>
+  <h1><%= b.guest ? t('p_greeting', { name: b.guest }) : t('p_welcome') %></h1>
+  <p class="hero-apt"><%= b.apartment %></p>
+  <p class="hero-dates"><%= fmt.date(b.arrival) %> – <%= fmt.date(b.departure) %> · <%= nightsText %></p>
+  <p class="hero-msg"><%= heroMsg %></p>
+</section>
+
+<% if (checkin) { %>
+  <section class="card panel checkin-card <%= checkin.state %>">
+    <div class="checkin-head">
+      <h2><%= t('p_checkin_title') %></h2>
+      <% if (checkin.state === 'done') { %><span class="badge ok"><%= t('p_badge_done') %></span><% } else { %><span class="badge warn"><%= t('p_badge_todo') %></span><% } %>
+    </div>
+    <% if (checkin.state === 'done') { %>
+      <p><%= t('p_checkin_done') %></p>
+    <% } else { %>
+      <p><%= checkin.state === 'partial' ? t.plural('p_checkin_partial', checkin.total, { done: checkin.done, total: checkin.total }) : t('p_checkin_todo') %></p>
+      <% if (smoobuHref) { %><div class="actions-row"><a class="btn" href="<%= smoobuHref %>" target="_blank" rel="noopener noreferrer"><%= t('p_checkin_btn') %></a></div><% } %>
+    <% } %>
+  </section>
+<% } %>
+
+<section class="card panel">
+  <h2><%= t('p_booking') %></h2>
+  <dl class="facts">
+    <div><dt><%= t('p_f_number') %></dt><dd><code><%= b.id %></code></dd></div>
+    <div><dt><%= t('p_f_apartment') %></dt><dd><%= b.apartment %></dd></div>
+    <div><dt><%= t('p_f_arrival') %></dt><dd><%= fmt.date(b.arrival) %><% if (b.checkInTime) { %><span class="sub"><%= t('p_from', { time: b.checkInTime }) %></span><% } %></dd></div>
+    <div><dt><%= t('p_f_departure') %></dt><dd><%= fmt.date(b.departure) %><% if (b.checkOutTime) { %><span class="sub"><%= t('p_before', { time: b.checkOutTime }) %></span><% } %></dd></div>
+    <div><dt><%= t('p_f_nights') %></dt><dd><%= b.nights %></dd></div>
+    <% if (guests) { %><div><dt><%= t('p_f_guests') %></dt><dd><%= guests %></dd></div><% } %>
+    <% if (b.email) { %><div><dt><%= t('p_f_email') %></dt><dd><%= b.email %></dd></div><% } %>
+    <% if (b.phone) { %><div><dt><%= t('p_f_phone') %></dt><dd><%= b.phone %></dd></div><% } %>
+    <% if (b.price != null) { %><div><dt><%= t('p_f_price') %></dt><dd><%= fmt.money(b.price) %></dd></div><% } %>
+  </dl>
+</section>
+
+<%
+  const count = guide.length + (chargeHref ? 1 : 0);
+%>
+<section class="guide">
+  <div class="guide-head">
+    <h2><%= t('p_guide') %></h2>
+    <% if (count) { %><span class="hint"><%= t.plural('p_sections', count) %></span><% } %>
+  </div>
+  <% if (!count && !smoobuHref) { %>
+    <p class="hint"><%= t('p_no_guide') %></p>
+  <% } else { %>
+    <div class="guide-grid">
+      <% guide.forEach((g) => { %>
+        <a class="guide-tile" href="<%= g.href %>"><%= g.title %></a>
+      <% }) %>
+      <% if (chargeHref) { %><a class="guide-tile" href="<%= chargeHref %>"><%= t('p_charging') %></a><% } %>
+      <% if (smoobuHref) { %>
+        <a class="guide-tile ext" href="<%= smoobuHref %>" target="_blank" rel="noopener noreferrer"><%= t('p_more') %><small><%= t('p_more_note') %> ↗</small></a>
+      <% } %>
+    </div>
+  <% } %>
+</section>
+<%- include('_bottom') %>
