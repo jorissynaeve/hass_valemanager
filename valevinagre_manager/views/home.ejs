@@ -28,6 +28,18 @@
   <a class="card tile" href="#staying"><span>Nu in huis</span><b><%= staying.length %></b></a>
 </nav>
 
+<% if (haLinks.length) { %>
+<nav class="ha-tiles" aria-label="Home Assistant van de huizen">
+  <% haLinks.forEach((h) => { %>
+    <a class="card tile ha-tile" href="<%= h.url %>" target="_blank" rel="noopener noreferrer">
+      <span>Home Assistant</span>
+      <b><%= h.name %></b>
+      <small><%= h.url.replace(/^https?:\/\//, '') %></small>
+    </a>
+  <% }) %>
+</nav>
+<% } %>
+
 <div class="dash">
   <section class="card panel" id="week">
     <h2>Komende week</h2>

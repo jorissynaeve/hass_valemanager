@@ -570,6 +570,10 @@ td.ua { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; }
 .dash-tiles .tile { text-decoration: none; color: var(--ink); }
 .dash-tiles .tile:hover { border-color: var(--accent); }
 .dash-tiles .tile.attention { border-color: var(--highlight); box-shadow: inset 0 3px 0 var(--highlight), var(--shadow); }
+.ha-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .75rem; margin-bottom: clamp(1rem, 3vw, 1.75rem); }
+.ha-tile b { font-size: 1.6rem; overflow-wrap: anywhere; }
+.ha-tile small { overflow-wrap: anywhere; }
+.ha-tile span::after { content: " ↗"; }
 .dash { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(1rem, 3vw, 1.75rem); align-items: start; }
 .dash > .panel { margin: 0; scroll-margin-top: 5rem; min-width: 0; }
 .dash-sub { font-size: 1.25rem; margin: 1.1rem 0 .2rem; }

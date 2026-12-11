@@ -1,6 +1,7 @@
 'use strict';
 
-// Beheer van de laadpagina: welk huis (van Huisconfig) bij welke accommodatie hoort. Het publieke adres staat bij Portaal.
+// Beheer per accommodatie: welk huis (van Huisconfig) erbij hoort en het publieke adres van de Home Assistant van dat huis (tegels op Home).
+// Het publieke adres van het gastenportaal staat bij Portaal.
 
 const router = require('express').Router();
 const store = require('../store');
@@ -18,6 +19,7 @@ router.get('/', async (req, res) => {
     dir, dirError,
     apartments: store.bookingCache().apartments,
     houses: cfg.houses,
+    haUrls: cfg.haUrls,
     msg: String(req.query.msg || ''), err: String(req.query.err || ''),
   });
 });
@@ -40,7 +42,15 @@ router.post('/', async (req, res) => {
     }
   }
 
-  charge.saveConfig({ houses, publicUrl: cfg.publicUrl });
+  // Adres van de Home Assistant per accommodatie: leeg = geen tegel op Home. Een ongeldig adres weigeren we, zonder iets te bewaren.
+  const haUrls = {};
+  for (const a of store.bookingCache().apartments) {
+    const url = charge.normalizeHaUrl(req.body[`ha_${a.id}`]);
+    if (url === null) return back(req, res, `Ongeldig adres voor ${a.name}: gebruik een adres als https://huis.voorbeeld.be.`, true);
+    if (url) haUrls[String(a.id)] = url;
+  }
+
+  charge.saveConfig({ ...cfg, houses, haUrls });
   return back(req, res, 'Opgeslagen.');
 });
 

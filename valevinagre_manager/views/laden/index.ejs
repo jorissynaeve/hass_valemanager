@@ -2,7 +2,7 @@
 <div class="page-head">
   <div>
     <h1>Laden</h1>
-    <p class="lead">De laadsessies die een gast tijdens het verblijf zag in het gastenportaal. Hier koppel je de accommodaties aan Huisconfig. Alleen lezen.</p>
+    <p class="lead">De laadsessies die een gast tijdens het verblijf zag in het gastenportaal. Hier koppel je de accommodaties aan Huisconfig en geef je het adres van hun Home Assistant op.</p>
   </div>
 </div>
 
@@ -12,33 +12,44 @@
 <form method="post" action="<%= url('/laden') %>">
   <section class="card panel">
     <div class="checkin-head">
-      <h2>1 · Koppeling met Huisconfig</h2>
+      <h2>1 · Huizen: Huisconfig en Home Assistant</h2>
       <% if (dir) { %><span class="badge ok">Verbonden</span><% } else { %><span class="badge bad">Niet bereikbaar</span><% } %>
     </div>
     <p class="hint">
-      Een laadsessie kent geen boeking. Per accommodatie kies je welk <em>huis</em> van Huisconfig de laadpaal start; de pagina toont dan de sessies van dat huis
-      die beginnen tussen inchecken en uitchecken (tijden uit Smoobu, anders 15:00 en 11:00). Een accommodatie zonder koppeling toont geen laadgegevens.
+      Per accommodatie stel je twee dingen in. Het <em>huis</em> van Huisconfig dat de laadpaal start: de laadpagina toont dan de sessies van dat huis
+      die beginnen tussen inchecken en uitchecken (tijden uit Smoobu, anders 15:00 en 11:00); zonder koppeling geen laadgegevens.
+      En het <em>publieke adres van de Home Assistant</em> van dat huis: daarvoor komt op <a href="<%= url('/') %>">Home</a> een tegel, zodat je er met één tik naartoe gaat.
     </p>
-    <% if (!dir) { %>
-      <p class="warn-text"><%= dirError %></p>
-    <% } else if (!dir.houses.length) { %>
-      <p class="hint">Huisconfig meldt nog geen huizen.</p>
-    <% } else if (!apartments.length) { %>
+    <% if (!apartments.length) { %>
       <p class="hint">Er zijn nog geen accommodaties uit Smoobu opgehaald. Doe dat eerst onder <a href="<%= url('/smoobu') %>">Smoobu</a>.</p>
     <% } else { %>
-      <input type="hidden" name="hasHouses" value="1">
+      <% if (dir) { %><input type="hidden" name="hasHouses" value="1"><% } else { %>
+        <p class="warn-text"><%= dirError %> De koppeling met een huis kun je pas wijzigen als Huisconfig bereikbaar is; de adressen kun je wel opslaan.</p>
+      <% } %>
       <% apartments.forEach((a) => { const cur = Object.hasOwn(houses, String(a.id)) ? 'h:' + houses[String(a.id)] : 'none'; %>
-        <div class="field">
-          <label for="house_<%= a.id %>"><%= a.name %></label>
-          <select id="house_<%= a.id %>" name="house_<%= a.id %>">
-            <option value="none" <%= cur === 'none' ? 'selected' : '' %>>Niet gekoppeld</option>
-            <% dir.houses.forEach((h) => { %>
-              <option value="h:<%= h.id %>" <%= cur === 'h:' + h.id ? 'selected' : '' %>><%= h.name %></option>
-            <% }) %>
-          </select>
+        <h3 class="dash-sub"><%= a.name %></h3>
+        <div class="field-row cols-2">
+          <div class="field">
+            <label for="house_<%= a.id %>">Huis in Huisconfig</label>
+            <% if (dir) { %>
+              <select id="house_<%= a.id %>" name="house_<%= a.id %>">
+                <option value="none" <%= cur === 'none' ? 'selected' : '' %>>Niet gekoppeld</option>
+                <% dir.houses.forEach((h) => { %>
+                  <option value="h:<%= h.id %>" <%= cur === 'h:' + h.id ? 'selected' : '' %>><%= h.name %></option>
+                <% }) %>
+              </select>
+            <% } else { %>
+              <input id="house_<%= a.id %>" type="text" value="<%= cur === 'none' ? 'Niet gekoppeld' : 'Gekoppeld' %>" disabled>
+            <% } %>
+          </div>
+          <div class="field">
+            <label for="ha_<%= a.id %>">Publiek adres Home Assistant</label>
+            <input id="ha_<%= a.id %>" name="ha_<%= a.id %>" type="text" inputmode="url" autocomplete="off" placeholder="https://huis.voorbeeld.be" value="<%= haUrls[String(a.id)] || '' %>">
+          </div>
         </div>
       <% }) %>
-      <% if (dir.chargers.length) { %>
+      <% if (dir && !dir.houses.length) { %><p class="hint">Huisconfig meldt nog geen huizen.</p><% } %>
+      <% if (dir && dir.chargers.length) { %>
         <p class="hint">Laadpalen: <%= dir.chargers.map((c) => c.name + (c.online ? '' : ' (offline)')).join(', ') %>.</p>
       <% } %>
     <% } %>
