@@ -15,7 +15,7 @@ router.get('/', async (req, res) => {
   try { dir = await charge.directory(); } catch (err) { dirError = err.message; }
   const cfg = charge.config();
   res.render('laden/index', {
-    title: 'Laden',
+    title: 'Huizen',
     dir, dirError,
     apartments: store.bookingCache().apartments,
     houses: cfg.houses,

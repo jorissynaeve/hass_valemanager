@@ -45,7 +45,7 @@ app.use('/vendor/novnc', express.static(path.join(__dirname, '..', 'node_modules
 // Configuratie is één menu-item; de onderdelen staan als tabs bovenaan hun pagina's (de adressen zelf blijven /portal, /laden en /smoobu).
 const CONFIG_TABS = [
   { href: '/portal', label: 'Portaal', key: 'portal' },
-  { href: '/laden', label: 'Laden', key: 'laden' },
+  { href: '/laden', label: 'Huizen', key: 'laden' },
   { href: '/smoobu', label: 'Smoobu', key: 'smoobu' },
 ];
 const NAV = [

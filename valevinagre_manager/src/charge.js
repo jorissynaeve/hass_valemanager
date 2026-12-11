@@ -4,7 +4,7 @@
 // Huisconfig laat alleen aanvragen van het interne netwerk van HA toe (172.30.32.0/23).
 //
 // Een sessie kent geen boeking. De koppeling gaat via twee dingen:
-//  - het huis dat de laadpaal startte (`by`): per accommodatie ingesteld (Laden → koppeling), en
+//  - het huis dat de laadpaal startte (`by`): per accommodatie ingesteld (Huizen → koppeling), en
 //  - het tijdvenster van het verblijf: inchecken tot uitchecken.
 
 const store = require('./store');
