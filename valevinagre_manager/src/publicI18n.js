@@ -192,16 +192,32 @@ function parseCookies(header) {
   return out;
 }
 
+// source: 'query' (?lang=), 'cookie' (eerdere keuze van de gast), 'header' (browsertaal) of 'default'. Alleen 'query' en 'cookie' zijn een keuze van de gast.
 function detectLang(req) {
   const q = String(req.query?.lang ?? '');
-  if (isLang(q)) return { code: q, explicit: true };
+  if (isLang(q)) return { code: q, explicit: true, source: 'query' };
   const c = parseCookies(req.headers.cookie).lang;
-  if (isLang(c)) return { code: c, explicit: false };
+  if (isLang(c)) return { code: c, explicit: false, source: 'cookie' };
   for (const part of String(req.headers['accept-language'] || '').split(',')) {
     const code = part.trim().slice(0, 2).toLowerCase();
-    if (isLang(code)) return { code, explicit: false };
+    if (isLang(code)) return { code, explicit: false, source: 'header' };
   }
-  return { code: DEFAULT, explicit: false };
+  return { code: DEFAULT, explicit: false, source: 'default' };
+}
+
+// De taal van een Smoobu-boeking ('nl', 'nl-BE', 'Dutch', 'Nederlands', …) als onze taalcode; '' als we die taal niet hebben.
+const LANGUAGE_NAMES = {
+  english: 'en', engels: 'en', anglais: 'en', englisch: 'en',
+  dutch: 'nl', nederlands: 'nl', 'néerlandais': 'nl', niederlandisch: 'nl', 'niederländisch': 'nl',
+  french: 'fr', 'français': 'fr', francais: 'fr', frans: 'fr', franzosisch: 'fr', 'französisch': 'fr',
+  german: 'de', deutsch: 'de', duits: 'de', allemand: 'de',
+};
+function fromBookingLanguage(value) {
+  const v = String(value || '').trim().toLowerCase();
+  if (!v) return '';
+  if (LANGUAGE_NAMES[v]) return LANGUAGE_NAMES[v];
+  const code = v.slice(0, 2);
+  return /^[a-z]{2}([-_].*)?$/.test(v) && isLang(code) ? code : '';
 }
 
 function translator(code) {
@@ -237,4 +253,4 @@ function formatters(code) {
   };
 }
 
-module.exports = { LANGS, DEFAULT, detectLang, translator, localeOf, formatters };
+module.exports = { LANGS, DEFAULT, detectLang, fromBookingLanguage, translator, localeOf, formatters };

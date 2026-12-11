@@ -42,13 +42,17 @@ app.use(express.static(path.join(__dirname, '..', 'public'), {
 // noVNC-client (ES-modules) rechtstreeks uit het npm-pakket
 app.use('/vendor/novnc', express.static(path.join(__dirname, '..', 'node_modules', '@novnc', 'novnc'), { maxAge: '1d' }));
 
+// Configuratie is één menu-item; de onderdelen staan als tabs bovenaan hun pagina's (de adressen zelf blijven /portal, /laden en /smoobu).
+const CONFIG_TABS = [
+  { href: '/portal', label: 'Portaal', key: 'portal' },
+  { href: '/laden', label: 'Laden', key: 'laden' },
+  { href: '/smoobu', label: 'Smoobu', key: 'smoobu' },
+];
 const NAV = [
   { href: '/', label: 'Home', key: 'home' },
   { href: '/bookings', label: 'Boekingen', key: 'bookings' },
   { href: '/siba', label: 'SIBA', key: 'siba' },
-  { href: '/portal', label: 'Portaal', key: 'portal' },
-  { href: '/laden', label: 'Laden', key: 'laden' },
-  { href: '/smoobu', label: 'Smoobu', key: 'smoobu' },
+  { href: CONFIG_TABS[0].href, label: 'Configuratie', key: 'config', match: CONFIG_TABS.map((t) => t.key) },
 ];
 app.use((req, res, next) => {
   // Rood bolletje bij SIBA: boekingen die nog doorgestuurd moeten worden (alleen voor echte pagina's, niet voor assets)
@@ -59,6 +63,7 @@ app.use((req, res, next) => {
   res.locals.queueCount = Object.keys(store.queue()).length;
   res.locals.nav = NAV.map((n) => ({ ...n, badge: n.key === 'siba' ? toSend : 0 }));
   res.locals.current = req.path.split('/')[1] || 'home';
+  res.locals.configTabs = CONFIG_TABS.some((t) => t.key === res.locals.current) ? CONFIG_TABS : null;
   res.locals.fmtDate = dates.formatDate;
   res.locals.fmtMoney = dates.formatMoney;
   res.locals.fmtDateTime = dates.formatDateTime;

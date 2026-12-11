@@ -14,9 +14,14 @@
     <a class="brand" href="<%= url('/') %>"><img src="<%= url('/img/logo.png') %>" alt="Vale Vinagre"><span class="brand-tag">MANAGER</span></a>
     <nav class="mainnav" aria-label="Hoofdmenu">
       <% nav.forEach(item => { %>
-        <a href="<%= url(item.href) %>" class="<%= current === item.key ? 'active' : '' %>"><%= item.label %><% if (item.badge) { %><span class="nav-badge" title="<%= item.badge %> nog door te sturen naar SIBA"><span class="sr-only">, </span><%= item.badge %><span class="sr-only"> nog door te sturen</span></span><% } %></a>
+        <a href="<%= url(item.href) %>" class="<%= (item.match ? item.match.includes(current) : current === item.key) ? 'active' : '' %>"><%= item.label %><% if (item.badge) { %><span class="nav-badge" title="<%= item.badge %> nog door te sturen naar SIBA"><span class="sr-only">, </span><%= item.badge %><span class="sr-only"> nog door te sturen</span></span><% } %></a>
       <% }) %>
     </nav>
   </div>
 </header>
 <main class="page">
+<% if (locals.configTabs) { %>
+<nav class="tabs" aria-label="Configuratie">
+  <% configTabs.forEach((t) => { %><a href="<%= url(t.href) %>" class="<%= current === t.key ? 'active' : '' %>"><%= t.label %></a><% }) %>
+</nav>
+<% } %>

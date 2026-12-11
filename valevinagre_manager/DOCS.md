@@ -9,7 +9,7 @@ en niets naar SIBA verstuurd.
 2. *Instellingen → Add-ons → Add-on store → ⋮ → Controleren op updates*. Onder *Lokale add-ons* verschijnt **Vale Vinagre Manager**.
 3. Installeren (de eerste build duurt enkele minuten: er zit een Chromium in), starten, en *Weergeven in zijbalk* aanzetten.
 
-## Instellen (in de add-on zelf, menu *Smoobu*)
+## Instellen (in de add-on zelf, menu *Configuratie*, tab *Smoobu*)
 1. **API (boekingen):** maak in Smoobu onder *Instellingen → Geavanceerd → API-sleutels* een sleutel + secret aan en vul ze in.
    Sinds 31 oktober 2026 werkt de oude enkelvoudige sleutel niet meer; verzoeken worden nu met HMAC ondertekend.
 2. **Webapp (check-in-gegevens):** klik *Inloggen bij Smoobu*. Er verschijnt een browser in de pagina (noVNC). Log in, vink *Remember me* aan
@@ -28,7 +28,9 @@ Alles staat in de `/data`-map van de add-on (`settings.json`, `bookings.json`, `
 van gasten en een Smoobu-sessie: neem deze map niet mee in een gedeelde back-up zonder dat te willen.
 De beheer-UI heeft geen eigen poort; hij is alleen bereikbaar via het Home Assistant-paneel (ingress). Alleen de publieke laadpagina (zie hieronder) heeft een eigen poort.
 
-## Menu Laden: laadsessies per boeking (publieke pagina)
+**Menu Configuratie:** Portaal, Laden en Smoobu staan als tabs onder één menu-item *Configuratie*.
+
+## Configuratie, tab Laden: laadsessies per boeking (publieke pagina)
 Een kleine pagina (`/<boekingsnummer>/charging`, ook als tegel in het gastenportaal) waar een gast met het **boekingsnummer** (het Smoobu-id) de laadsessies van het eigen verblijf ziet: tijd, duur, kWh, tarief en kosten, met totalen. De sessies komen uit de add-on **Huisconfig** op dezelfde Home Assistant (alleen lezen, zonder token, via `http://172.30.32.1:8099/api/charge/sessions`).
 - **Koppeling:** een sessie kent geen boeking. Bij *Laden* kies je per accommodatie welk **huis** van Huisconfig de laadpaal start. De pagina toont de sessies van dat huis die **beginnen** tussen inchecken en uitchecken (tijden uit Smoobu, anders 15:00 en 11:00; tijdzone van de add-on, Europe/Lisbon). Een accommodatie zonder koppeling toont geen laadgegevens. Niet getoond: sessies met reden *niet gestart*. Een sessie die nog loopt staat als melding bovenaan en komt in de lijst als ze klaar is.
 - **Adres:** de pagina draait op poort **8100** (aanpasbaar bij *Configuratie → Netwerk* van de add-on), los van de beheer-UI. Bereikbaar zijn alleen `/` (portaal en invulveld voor het boekingsnummer), `/<boekingsnummer>` (toegangscontrole voor het portaal), `/<boekingsnummer>/charging` en de stijlbestanden. Zet in je router een poortdoorverwijzing naar die poort van Home Assistant en vul onder *Portaal → Publieke pagina* het publieke adres in; dan toont elke boeking de link voor de gast, bv. `http://jouw-adres:8100/12345678/charging`.
@@ -38,13 +40,13 @@ Een kleine pagina (`/<boekingsnummer>/charging`, ook als tegel in het gastenport
 - Huisconfig bewaart de laatste 500 sessies. Begint een verblijf vóór de oudste daarvan, dan toont de pagina een waarschuwing dat het overzicht onvolledig kan zijn.
 - Gegevens worden 30 seconden onthouden; is Huisconfig even niet bereikbaar, dan dient het laatste antwoord (tot 10 minuten oud).
 
-## Menu Portaal: gastenportaal
+## Configuratie, tab Portaal: gastenportaal
 Het **gastenportaal** is de eigen vervanger van de gastenapp van Smoobu, op dezelfde publieke poort (8100) als de laadpagina. De gast ziet:
 - **Kop** met naam, accommodatie, periode en het verloop van het verblijf (*Nacht 13 van 35*, *Aankomst morgen*, …).
 - **Online check-in:** een waarschuwing met knop zolang de check-in niet (volledig) is ingevuld, anders een vinkje. De knop gaat voorlopig naar de gastenapp van Smoobu (daar vult de gast de check-in in). Gegevens van de gasten (paspoortnummer e.d.) worden nooit getoond.
 - **Boeking:** nummer, accommodatie, aankomst/vertrek met tijden, nachten, gasten, e-mail, telefoon en totaalprijs. Niet: kanaal, notitie of betaalstatus.
 - **Gastgids:** de secties die je hier beheert, plus een tegel *Auto laden* (de laadsessies, als de accommodatie bij *Laden* gekoppeld is) en een tegel naar de gastenapp van Smoobu voor **berichten, extra's en tours** (die zitten nog niet in het portaal).
-- Alles in EN, NL, FR en DE, zoals de laadpagina.
+- Alles in EN, NL, FR en DE, zoals de laadpagina. **Taal:** een keuze van de gast zelf (taalknop, onthouden in een cookie) gaat voor; anders de taal van de boeking in Smoobu (`language`, bv. `nl`, `de` of `French`), en pas daarna de browsertaal. Heeft de boeking een taal die we niet hebben (bv. Italiaans), dan geldt de browsertaal, anders Engels. Het toegangsformulier kent de boeking nog niet en gebruikt dus de browsertaal; na het inloggen wisselt het portaal naar de taal van de boeking.
 
 **Toegang.** Er zijn twee manieren om in het portaal te komen:
 - **Korte link voor een mailing:** `<publiek adres>/<boekingsnummer>`. De gast vult de **achternaam** en de **aankomstdatum** van de boeking in en gaat dan door naar het portaal. De achternaam hoeft alleen het laatste deel van de naam in Smoobu te zijn (`Smith` bij *John Smith*; hoofdletters en accenten maken niet uit); de datum mag als `2026-12-29`, `29-12-2026`, `29/12/2026` of `29.12.2026` (ook met jaartal van twee cijfers: `29.12.26`). Een onbekend boekingsnummer en foute gegevens geven dezelfde melding. Begrensd tegen raden: 10 mislukte pogingen per 10 minuten per IP-adres (daarna wordt dat adres tijdelijk geblokkeerd, ook met juiste gegevens) en 20 per uur per boekingsnummer. Wie boekingsnummer, achternaam en aankomstdatum kent, komt erin; dat is bewust minder streng dan een token.

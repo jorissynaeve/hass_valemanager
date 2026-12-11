@@ -24,6 +24,21 @@ const REQUESTS = { max: 60, windowMs: 60_000 };      // per IP per minuut
 const MISSES = { max: 10, windowMs: 10 * 60_000 };   // onbekende id's / foute gegevens per IP per 10 minuten (tegen raden)
 const PER_BOOKING = { max: 20, windowMs: 60 * 60_000 }; // foute pogingen per boekingsnummer per uur, ongeacht het IP (tegen verspreid raden)
 
+// Zet de taal van deze response (teksten en notatie van datum en bedrag).
+function setLang(res, code) {
+  res.locals.lang = code;
+  res.locals.t = i18n.translator(code);
+  res.locals.fmt = i18n.formatters(code);
+}
+
+// De gast heeft niet zelf een taal gekozen (taalknop/cookie): dan de taal van zijn boeking in Smoobu, als wij die taal hebben.
+// Pas toepassen nadat de toegang is gecontroleerd, anders verraadt de taal dat een boekingsnummer bestaat.
+function useBookingLang(res, booking) {
+  if (res.locals.langSource === 'query' || res.locals.langSource === 'cookie') return;
+  const code = i18n.fromBookingLanguage(booking.language);
+  if (code) setLang(res, code);
+}
+
 function createApp() {
   const app = express();
   app.set('view engine', 'ejs');
@@ -40,13 +55,12 @@ function createApp() {
       'X-Robots-Tag': 'noindex, nofollow',
       'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
     });
-    // Taal: ?lang= > cookie > Accept-Language > Engels (zoals de gastenpagina van de channel-manager)
-    const { code, explicit } = i18n.detectLang(req);
+    // Taal: ?lang= > cookie (eerdere keuze) > taal van de boeking (zodra we de boeking kennen, zie useBookingLang) > Accept-Language > Engels
+    const { code, explicit, source } = i18n.detectLang(req);
     if (explicit) res.append('Set-Cookie', `lang=${code}; Path=/; Max-Age=31536000; SameSite=Lax`);
-    res.locals.lang = code;
+    res.locals.langSource = source;
     res.locals.langs = i18n.LANGS;
-    res.locals.t = i18n.translator(code);
-    res.locals.fmt = i18n.formatters(code);
+    setLang(res, code);
     // Taalwissel behoudt de rest van de query (token, boeking, onderdeel)
     res.locals.langHref = (to) => {
       const q = new URLSearchParams();
@@ -92,6 +106,7 @@ function createApp() {
       message(res, 404, 'p_invalid');
       return null;
     }
+    useBookingLang(res, booking);
     return booking;
   }
 
@@ -201,6 +216,7 @@ function createApp() {
       }
       // Komt de gast uit het portaal (geldig token), dan een link terug; een verkeerd token negeren we gewoon.
       const portalHref = typeof req.query.token === 'string' && portal.verify(booking, req.query.token) ? portal.path(booking) : '';
+      if (portalHref) useBookingLang(res, booking); // alleen met geldig token (de laadpagina zonder token is publiek en toont de taal van de browser)
       return res.render('public/charge', {
         portalHref, brandHref: portalHref || '/',
         booking: { id: booking.id, apartment: booking.apartment, arrival: booking.arrival, departure: booking.departure }, ...result,
