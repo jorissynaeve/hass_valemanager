@@ -27,7 +27,7 @@
       <p><%= t('p_checkin_done') %></p>
     <% } else { %>
       <p><%= checkin.state === 'partial' ? t.plural('p_checkin_partial', checkin.total, { done: checkin.done, total: checkin.total }) : t('p_checkin_todo') %></p>
-      <% if (smoobuHref) { %><div class="actions-row"><a class="btn" href="<%= smoobuHref %>" target="_blank" rel="noopener noreferrer"><%= t('p_checkin_btn') %></a></div><% } %>
+      <% if (checkinHref) { %><div class="actions-row"><a class="btn" href="<%= checkinHref %>" target="_blank" rel="noopener noreferrer"><%= t('p_checkin_btn') %></a></div><% } %>
     <% } %>
   </section>
 <% } %>
@@ -41,9 +41,7 @@
     <div><dt><%= t('p_f_departure') %></dt><dd><%= fmt.date(b.departure) %><% if (b.checkOutTime) { %><span class="sub"><%= t('p_before', { time: b.checkOutTime }) %></span><% } %></dd></div>
     <div><dt><%= t('p_f_nights') %></dt><dd><%= b.nights %></dd></div>
     <% if (guests) { %><div><dt><%= t('p_f_guests') %></dt><dd><%= guests %></dd></div><% } %>
-    <% if (b.email) { %><div><dt><%= t('p_f_email') %></dt><dd><%= b.email %></dd></div><% } %>
     <% if (b.phone) { %><div><dt><%= t('p_f_phone') %></dt><dd><%= b.phone %></dd></div><% } %>
-    <% if (b.price != null) { %><div><dt><%= t('p_f_price') %></dt><dd><%= fmt.money(b.price) %></dd></div><% } %>
   </dl>
 </section>
 

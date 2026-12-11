@@ -230,6 +230,7 @@ function renderBody(body, vars = {}) {
 }
 
 module.exports = {
+  smoobuToken,
   TRANSLATION_LANGS, LIMITS,
   smoobuUrl, tokenOf, verify, path, link, shortLink, nameMatches, parseDate, credentialsMatch,
   sections, find, visibleFor, localize, save, remove, move,

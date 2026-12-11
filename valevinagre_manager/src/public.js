@@ -15,6 +15,7 @@ const i18n = require('./publicI18n');
 const charge = require('./charge');
 const portal = require('./portal');
 const qr = require('./qr');
+const guestApi = require('./guestApi');
 const bookings = require('./bookings');
 const dates = require('./dates');
 const { counter } = require('./ratelimit');
@@ -128,7 +129,7 @@ function createApp() {
     return null; // 'unknown': nog niet opgehaald; liever niets zeggen dan iets verkeerds
   }
 
-  function portalPage(req, res) {
+  async function portalPage(req, res) {
     const booking = portalBooking(req, res);
     if (!booking) return undefined;
     const { lang, fmt } = res.locals;
@@ -145,25 +146,31 @@ function createApp() {
     }
 
     const today = dates.today();
+    const checkin = checkinOf(booking, today);
+    // Zolang er nog ingecheckt moet worden: rechtstreeks naar de check-in-pagina van Smoobu, anders naar de gastapp.
+    const checkinHref = checkin && checkin.state !== 'done'
+      ? (await guestApi.onlineCheckInUrl(booking.id, portal.smoobuToken(booking))) || portal.smoobuUrl(booking)
+      : '';
     return res.render('public/portal', {
       ...common,
       guide: sections.map((s) => ({ title: s.title, href: `${home}&section=${encodeURIComponent(s.id)}` })),
       chargeHref: charge.houseOf(booking.apartmentId) !== null ? `/${encodeURIComponent(booking.id)}/charging?token=${encodeURIComponent(portal.tokenOf(booking))}` : '',
       smoobuHref: portal.smoobuUrl(booking),
       stay: stayOf(booking, today),
-      checkin: checkinOf(booking, today),
+      checkin,
+      checkinHref,
       view: {
         guest: portal.firstName(booking.guestName), apartment: booking.apartment, id: booking.id,
         arrival: booking.arrival, departure: booking.departure, nights: booking.nights, adults: booking.adults, children: booking.children,
         checkInTime: portal.clockText(booking.checkIn), checkOutTime: portal.clockText(booking.checkOut),
-        email: booking.email, phone: booking.phone, price: booking.price,
+        phone: booking.phone,
       },
     });
   }
 
   app.get('/', (req, res, next) => {
     if (req.query.bookingId !== undefined || req.query.token !== undefined) {
-      try { return portalPage(req, res); } catch (err) { return next(err); }
+      return portalPage(req, res).catch(next);
     }
     if (req.query.id === undefined) return res.render('public/index', { error: false, value: '' });
     const id = String(req.query.id).trim();
