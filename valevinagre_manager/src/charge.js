@@ -62,35 +62,16 @@ async function directory() {
 }
 
 // ---------------------------------------------------------------- instellingen
-// charge: { houses: { [apartmentId]: huis-id }, haUrls: { [apartmentId]: publiek adres van de Home Assistant van dat huis }, publicUrl }. Een accommodatie zonder sleutel is niet gekoppeld;
+// charge: { houses: { [apartmentId]: huis-id }, publicUrl }. Een accommodatie zonder sleutel is niet gekoppeld;
 // let op: huis-id '' is geldig (= de installatie van Huisconfig zelf).
 const config = () => {
   const c = store.settings().charge || {};
-  return { houses: c.houses || {}, haUrls: c.haUrls || {}, publicUrl: c.publicUrl || '' };
+  return { houses: c.houses || {}, publicUrl: c.publicUrl || '' };
 };
 const saveConfig = (c) => store.saveSettings({ ...store.settings(), charge: c });
 const houseOf = (apartmentId) => {
   const { houses } = config();
   return Object.hasOwn(houses, String(apartmentId)) ? houses[String(apartmentId)] : null;
-};
-
-// Publiek adres van de Home Assistant van een huis (voor de beheerder): alleen http(s), zonder slash aan het eind. null = ongeldig.
-function normalizeHaUrl(text) {
-  const raw = String(text || '').trim();
-  if (!raw) return '';
-  try {
-    const u = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : `https://${raw}`);
-    if (!/^https?:$/.test(u.protocol) || !u.hostname) return null;
-    return u.href.replace(/\/+$/, '');
-  } catch {
-    return null;
-  }
-}
-
-// De accommodaties met een Home Assistant-adres, voor de tegels op Home.
-const haLinks = (apartments) => {
-  const { haUrls } = config();
-  return apartments.filter((a) => haUrls[String(a.id)]).map((a) => ({ id: a.id, name: a.name, url: haUrls[String(a.id)] }));
 };
 
 // ---------------------------------------------------------------- tijdvenster van een verblijf
@@ -147,4 +128,4 @@ const publicLink = (bookingId) => {
   return publicUrl ? `${publicUrl}/${encodeURIComponent(bookingId)}/charging` : '';
 };
 
-module.exports = { ChargeUnavailable, BASE, directory, config, saveConfig, houseOf, normalizeHaUrl, haLinks, stayWindow, forBooking, publicLink };
+module.exports = { ChargeUnavailable, BASE, directory, config, saveConfig, houseOf, stayWindow, forBooking, publicLink };

@@ -6,7 +6,6 @@ const dates = require('../dates');
 const bookings = require('../bookings');
 const api = require('../smoobuApi');
 const web = require('../web');
-const charge = require('../charge');
 
 router.get('/', (req, res) => {
   const today = dates.today();
@@ -21,7 +20,6 @@ router.get('/', (req, res) => {
     followUp: list.filter((b) => b.arrival >= today && b.arrival <= dates.addDays(today, 14) && b.checkin.state !== 'ok'),
     upcoming: list.filter((b) => b.departure >= today).length,
     cache: store.bookingCache(),
-    haLinks: charge.haLinks(store.bookingCache().apartments),
     hasApiKey: !!api.credentials(),
     webState: store.web(),
     job: web.job,
