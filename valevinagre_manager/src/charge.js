@@ -125,7 +125,7 @@ async function forBooking(booking) {
 // Link om aan de gast te geven; leeg als het publieke adres nog niet is ingesteld.
 const publicLink = (bookingId) => {
   const { publicUrl } = config();
-  return publicUrl ? `${publicUrl}/${encodeURIComponent(bookingId)}` : '';
+  return publicUrl ? `${publicUrl}/${encodeURIComponent(bookingId)}/charging` : '';
 };
 
 module.exports = { ChargeUnavailable, BASE, directory, config, saveConfig, houseOf, stayWindow, forBooking, publicLink };

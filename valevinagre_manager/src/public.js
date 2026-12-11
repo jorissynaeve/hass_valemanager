@@ -2,10 +2,11 @@
 
 // Publieke gastenpagina's op een eigen poort:
 //  - het gastenportaal (`/?token=…&bookingId=…`, zelfde vorm als de gastenapp van Smoobu): boeking, online check-in en gastgids;
-//  - de laadsessies van één boeking, op basis van het boeking-id (`/<id>`), zoals het altijd al was.
+//  - `/<id>`: toegang tot dat portaal met achternaam + aankomstdatum, voor de link in een mailing;
+//  - `/<id>/charging`: de laadsessies van één boeking, op basis van het boeking-id, zoals het altijd al was.
 // Een aparte server op een eigen poort (PUBLIC_PORT): de beheer-UI (ingress) is nooit via deze poort bereikbaar.
 // De laadpagina toont alleen niet-geheime gegevens (geen naam, geen e-mail, geen badges of namen van andere huizen).
-// Het portaal toont gegevens van de gast zelf en vraagt daarom het token van de boeking: een boekingsnummer is te raden.
+// Het portaal toont gegevens van de gast zelf en vraagt daarom een token (of achternaam + aankomstdatum): een boekingsnummer is te raden.
 
 const path = require('node:path');
 const express = require('express');
@@ -19,7 +20,8 @@ const { counter } = require('./ratelimit');
 
 const ROOT = path.join(__dirname, '..');
 const REQUESTS = { max: 60, windowMs: 60_000 };      // per IP per minuut
-const MISSES = { max: 10, windowMs: 10 * 60_000 };   // onbekende id's per IP per 10 minuten (tegen raden)
+const MISSES = { max: 10, windowMs: 10 * 60_000 };   // onbekende id's / foute gegevens per IP per 10 minuten (tegen raden)
+const PER_BOOKING = { max: 20, windowMs: 60 * 60_000 }; // foute pogingen per boekingsnummer per uur, ongeacht het IP (tegen verspreid raden)
 
 function createApp() {
   const app = express();
@@ -35,7 +37,7 @@ function createApp() {
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'no-referrer',
       'X-Robots-Tag': 'noindex, nofollow',
-      'Content-Security-Policy': "default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
     });
     // Taal: ?lang= > cookie > Accept-Language > Engels (zoals de gastenpagina van de channel-manager)
     const { code, explicit } = i18n.detectLang(req);
@@ -54,14 +56,17 @@ function createApp() {
     next();
   });
 
-  // Alleen deze drie mappen zijn publiek (niet de rest van public/).
+  // Alleen deze mappen (en één script) zijn publiek (niet de rest van public/).
   const asset = { maxAge: '1d', index: false, dotfiles: 'ignore' };
   app.use('/css', express.static(path.join(ROOT, 'public', 'css'), { ...asset, maxAge: 0, etag: true }));
   app.use('/fonts', express.static(path.join(ROOT, 'public', 'fonts'), asset));
   app.use('/img', express.static(path.join(ROOT, 'public', 'img'), asset));
+  // Eén script, alleen voor het toegangsformulier (de rest van public/js is voor de beheer-UI)
+  app.get('/js/gate.js', (req, res) => res.type('js').sendFile(path.join(ROOT, 'public', 'js', 'gate.js'), { maxAge: 0 }));
 
   const requests = counter(REQUESTS.windowMs);
   const misses = counter(MISSES.windowMs);
+  const perBooking = counter(PER_BOOKING.windowMs);
   const message = (res, status, key, extra = {}) => res.status(status).render('public/message', { msg: key, ...extra });
   const tooMany = (req, res, secs) => { res.set('Retry-After', String(secs)); return message(res, 429, 'too_many'); };
 
@@ -126,7 +131,7 @@ function createApp() {
     return res.render('public/portal', {
       ...common,
       guide: sections.map((s) => ({ title: s.title, href: `${home}&section=${encodeURIComponent(s.id)}` })),
-      chargeHref: charge.houseOf(booking.apartmentId) !== null ? `/${encodeURIComponent(booking.id)}?token=${encodeURIComponent(portal.tokenOf(booking))}` : '',
+      chargeHref: charge.houseOf(booking.apartmentId) !== null ? `/${encodeURIComponent(booking.id)}/charging?token=${encodeURIComponent(portal.tokenOf(booking))}` : '',
       smoobuHref: portal.smoobuUrl(booking),
       stay: stayOf(booking, today),
       checkin: checkinOf(booking, today),
@@ -149,12 +154,34 @@ function createApp() {
     return res.status(400).render('public/index', { error: true, value: id.slice(0, 20) });
   });
 
-  app.get('/:id(\\d{1,12})', async (req, res, next) => {
+  // ---- /<boekingsnummer>: toegang tot het portaal met achternaam + aankomstdatum (bv. voor de link in een mailing)
+  const gate = (res, id, error = false) => res.status(error ? 401 : 200).render('public/gate', { id, error });
+  const idRoute = '/:id(\\d{1,12})';
+
+  app.get(idRoute, (req, res) => gate(res, req.params.id));
+
+  app.post(idRoute, express.urlencoded({ extended: false, limit: '4kb' }), (req, res) => {
+    const ip = String(req.socket.remoteAddress || '');
+    const id = req.params.id;
+    if (misses.count(ip) >= MISSES.max) return tooMany(req, res, misses.retryAfter(ip));
+    if (perBooking.count(id) >= PER_BOOKING.max) return tooMany(req, res, perBooking.retryAfter(id));
+    const booking = bookings.find(id);
+    // Onbekend boekingsnummer en foute gegevens geven dezelfde melding en tellen op dezelfde manier mee.
+    if (!booking || !portal.credentialsMatch(booking, String(req.body.lastName ?? '').slice(0, 100), String(req.body.arrival ?? '').slice(0, 20))) {
+      misses.add(ip);
+      perBooking.add(id);
+      return gate(res, id, true);
+    }
+    return res.redirect(303, portal.path(booking));
+  });
+
+  // ---- /<boekingsnummer>/charging: laadsessies van één boeking, zonder persoonsgegevens (dit was vroeger /<boekingsnummer>)
+  app.get(`${idRoute}/charging`, async (req, res, next) => {
     try {
       const ip = String(req.socket.remoteAddress || '');
       if (misses.count(ip) >= MISSES.max) return tooMany(req, res, misses.retryAfter(ip));
 
-      const booking = store.bookingCache().bookings.find((b) => b.id === req.params.id);
+      const booking = bookings.find(req.params.id);
       if (!booking) {
         misses.add(ip);
         return message(res, 404, 'not_found', { back: true });

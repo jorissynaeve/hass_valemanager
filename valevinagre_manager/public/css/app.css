@@ -769,3 +769,5 @@ th.uid { text-align: right; }
 details.translation { border: 1px solid var(--line); border-radius: var(--radius); padding: .6rem .9rem; margin-bottom: .7rem; background: var(--soft); }
 details.translation summary { cursor: pointer; font-weight: 600; }
 details.translation[open] summary { margin-bottom: .8rem; }
+/* Publieke pagina's: de datumkiezer van de browser zelf laten staan (kalenderknop, native kiezer op telefoons) */
+.public-page input[type=date] { -webkit-appearance: auto; appearance: auto; cursor: pointer; }

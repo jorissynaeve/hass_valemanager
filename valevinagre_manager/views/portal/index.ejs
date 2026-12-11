@@ -40,24 +40,25 @@
 <section class="card panel">
   <h2>Links voor de gast</h2>
   <p class="hint">
-    De link heeft dezelfde vorm als die van de gastenapp van Smoobu (<code>/?token=…&amp;bookingId=…</code>) en gebruikt het token dat Smoobu bij de boeking geeft.
-    Alleen met dat token ziet de gast zijn gegevens; het boekingsnummer alleen toont enkel de laadsessies.
+    <strong>Voor een mailing</strong> gebruik je <code>&lt;publiek adres&gt;/&lt;boekingsnummer&gt;</code> (in Smoobu bv. met de placeholder voor het boekingsnummer).
+    De gast bevestigt dan met achternaam en aankomstdatum van de boeking en komt in het portaal. Per boekingsnummer zijn 20 foute pogingen per uur toegestaan, per IP-adres 10 per 10 minuten.<br>
+    <strong>Rechtstreeks</strong> kan met <code>/?token=…&amp;bookingId=…</code>, dezelfde vorm als de gastenapp van Smoobu; dat token is niet te raden.
+    Het token uit de Smoobu-link werkt hier ook.
     <% if (!publicUrl) { %>Stel het publieke adres in onder <a href="<%= url('/laden') %>">Laden</a> om hier volledige links te zien.<% } %>
   </p>
   <% if (!samples.length) { %>
     <p class="hint">Nog geen boekingen opgehaald.</p>
   <% } else { %>
     <ul class="sect-list">
-      <% samples.forEach(({ b, link, path }) => { %>
+      <% samples.forEach(({ b, link, short, path }) => { %>
         <li>
           <div class="grow">
             <b><a href="<%= url('/bookings/' + encodeURIComponent(b.id)) %>"><%= b.guestName || ('Boeking ' + b.id) %></a></b>
             <span class="hint"><%= b.apartment %> · <%= fmtDate(b.arrival) %> → <%= fmtDate(b.departure) %></span>
           </div>
           <div class="hint">
-            <% if (link) { %><a href="<%= link %>" target="_blank" rel="noopener noreferrer">Portaal openen</a>
-            <% } else if (path) { %>Link: <code><%= path %></code>
-            <% } else { %>Geen Smoobu-token bekend<% } %>
+            <% if (link) { %><a href="<%= link %>" target="_blank" rel="noopener noreferrer">Portaal openen</a> · <code><%= short %></code>
+            <% } else { %>Link: <code><%= path %></code><% } %>
           </div>
         </li>
       <% }) %>

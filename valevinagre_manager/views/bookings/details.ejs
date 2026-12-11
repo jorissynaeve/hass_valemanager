@@ -41,14 +41,13 @@
 <section class="card panel">
   <div class="checkin-head">
     <h2>Gastenportaal</h2>
-    <% if (portalPath) { %><span class="badge ok">Link beschikbaar</span><% } else { %><span class="badge muted">Geen Smoobu-token</span><% } %>
+    <% if (portalUrl) { %><span class="badge ok">Link beschikbaar</span><% } else { %><span class="badge muted">Publiek adres ontbreekt</span><% } %>
   </div>
   <% if (portalUrl) { %>
-    <p class="hint">Link voor de gast: <a href="<%= portalUrl %>" target="_blank" rel="noopener noreferrer"><%= portalUrl %></a></p>
-  <% } else if (portalPath) { %>
-    <p class="hint">Stel onder <a href="<%= url('/laden') %>">Laden</a> het publieke adres in om hier de volledige link te tonen. Pad: <code><%= portalPath %></code></p>
+    <p class="hint">Voor een mailing: <a href="<%= portalShort %>" target="_blank" rel="noopener noreferrer"><%= portalShort %></a> (de gast bevestigt met achternaam en aankomstdatum)</p>
+    <p class="hint">Rechtstreeks, zonder controle: <a href="<%= portalUrl %>" target="_blank" rel="noopener noreferrer"><%= portalUrl %></a></p>
   <% } else { %>
-    <p class="hint">Smoobu gaf bij deze boeking geen gastenapp-link, en het portaal gebruikt het token daaruit. Ververs de boekingen onder <a href="<%= url('/smoobu') %>">Smoobu</a>.</p>
+    <p class="hint">Stel onder <a href="<%= url('/laden') %>">Laden</a> het publieke adres in om hier de links voor de gast te tonen. Pad zonder controle: <code><%= portalPath %></code></p>
   <% } %>
 </section>
 <section class="card panel">

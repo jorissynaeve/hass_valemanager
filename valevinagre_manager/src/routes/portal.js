@@ -27,7 +27,7 @@ router.get('/', (req, res) => {
   res.render('portal/index', {
     title: 'Portaal',
     sections: portal.sections().map((s) => ({ ...s, scope: scopeLabel(s) })),
-    samples: sample.map((b) => ({ b, link: portal.link(b), path: portal.path(b) })),
+    samples: sample.map((b) => ({ b, link: portal.link(b), short: portal.shortLink(b), path: portal.path(b) })),
     publicUrl: charge.config().publicUrl,
     msg: String(req.query.msg || ''), err: String(req.query.err || ''),
   });

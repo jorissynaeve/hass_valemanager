@@ -1,0 +1,24 @@
+<%- include('_top', { pageTitle: t('p_title') }) %>
+<div class="page-head">
+  <div>
+    <h1><%= t('p_title') %></h1>
+    <p class="lead"><%= t('p_gate_lead') %></p>
+  </div>
+</div>
+<% if (error) { %><div class="errors" role="alert"><p><%= t('p_gate_error') %></p></div><% } %>
+<section class="card panel">
+  <form method="post" action="/<%= id %>">
+    <div class="field">
+      <label for="lastName"><%= t('p_gate_name') %></label>
+      <input id="lastName" name="lastName" type="text" autocomplete="family-name" maxlength="100" required autofocus>
+    </div>
+    <div class="field">
+      <label for="arrival"><%= t('p_gate_arrival') %></label>
+      <input id="arrival" name="arrival" type="date" autocomplete="off" placeholder="dd-mm-yyyy" required>
+    </div>
+    <div class="actions-row"><button class="btn" type="submit"><%= t('p_gate_submit') %></button></div>
+  </form>
+  <p class="hint"><%- t('booking_ref', { id: '<code>' + id + '</code>' }) %></p>
+</section>
+<script src="/js/gate.js" defer></script>
+<%- include('_bottom') %>

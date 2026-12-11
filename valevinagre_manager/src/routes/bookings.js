@@ -59,7 +59,7 @@ function detail(view, tab) {
       conversion: tab === 'guests' && record?.guests?.length ? convert(booking, record) : null,
       job: web.job, webState: store.web(), loggingIn: web.isLoggingIn(),
       chargeLinked: charge.houseOf(booking.apartmentId) !== null, chargeUrl: charge.publicLink(booking.id),
-      portalUrl: portal.link(booking), portalPath: portal.path(booking),
+      portalUrl: portal.link(booking), portalShort: portal.shortLink(booking), portalPath: portal.path(booking),
       msg: String(req.query.msg || ''), err: String(req.query.err || ''),
     });
   };

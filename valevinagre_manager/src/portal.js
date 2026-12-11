@@ -2,9 +2,11 @@
 
 // Gastenportaal: de gastgids (wifi, huisregels, …) en de toegang tot het portaal.
 //
-// Toegang: dezelfde vorm als de gastenapp van Smoobu, `/?token=<token>&bookingId=<id>`. Het token is dat uit de `guest-app-url`
-// die Smoobu bij elke boeking geeft; zo kan een link van Smoobu later gewoon van host wisselen. Alleen het boekingsnummer
-// volstaat niet (dat is te raden): zonder token blijft alleen de laadpagina bereikbaar.
+// Toegang: `/?token=<token>&bookingId=<id>` (dezelfde vorm als de gastenapp van Smoobu). Twee tokens zijn geldig:
+//  - het eigen token van de add-on (HMAC van het boekingsnummer met een geheim uit de instellingen): altijd beschikbaar, en
+//  - het token uit de `guest-app-url` van Smoobu, zodat een link van Smoobu later gewoon van host kan wisselen.
+// Met alleen het boekingsnummer (`/<id>`, bv. in een mailing) vraagt de add-on achternaam en aankomstdatum van de boeking;
+// bij een match gaat de gast door naar de link met eigen token.
 //
 // Inhoud: de Smoobu-API geeft de gastgids niet vrij, dus staat die hier (data/portal.json, niet in de repo):
 // secties met titel en tekst, per accommodatie of voor alle, met optionele vertalingen.
@@ -12,6 +14,7 @@
 const crypto = require('node:crypto');
 const store = require('./store');
 const charge = require('./charge');
+const dates = require('./dates');
 
 const MAX_SECTIONS = 100;
 const LIMITS = { title: 80, body: 20_000 };
@@ -30,7 +33,7 @@ function smoobuUrl(booking) {
   }
 }
 
-function tokenOf(booking) {
+function smoobuToken(booking) {
   try {
     const t = new URL(booking.guestAppUrl).searchParams.get('token') || '';
     return TOKEN_RE.test(t) ? t : '';
@@ -39,25 +42,60 @@ function tokenOf(booking) {
   }
 }
 
+// Geheim voor de eigen tokens: één keer aangemaakt en bewaard in de instellingen (wordt mee geback-upt met de add-on).
+function secret() {
+  const current = store.settings().portalSecret;
+  if (current) return current;
+  const portalSecret = crypto.randomBytes(32).toString('hex');
+  store.saveSettings({ ...store.settings(), portalSecret });
+  return portalSecret;
+}
+
+// Eigen token van een boeking: vast, niet te raden zonder het geheim.
+const tokenOf = (booking) => crypto.createHmac('sha256', secret()).update(`portal:${booking.id}`).digest('hex').slice(0, 32);
+
 // Constante-tijdvergelijking (van de hashes, zodat de lengte er niet toe doet).
 function verify(booking, token) {
-  const expected = tokenOf(booking);
-  if (!expected || typeof token !== 'string') return false;
-  const h = (s) => crypto.createHash('sha256').update(s).digest();
-  return crypto.timingSafeEqual(h(expected), h(token));
+  if (typeof token !== 'string' || !token) return false;
+  const h = (v) => crypto.createHash('sha256').update(v).digest();
+  const given = h(token);
+  const valid = [tokenOf(booking), smoobuToken(booking)].filter(Boolean);
+  return valid.map((v) => crypto.timingSafeEqual(h(v), given)).some(Boolean);
 }
 
-const path = (booking) => {
-  const t = tokenOf(booking);
-  return t ? `/?token=${encodeURIComponent(t)}&bookingId=${encodeURIComponent(booking.id)}` : '';
-};
+const path = (booking) => `/?token=${encodeURIComponent(tokenOf(booking))}&bookingId=${encodeURIComponent(booking.id)}`;
 
-// Volledige link voor de gast; leeg als er geen token is of het publieke adres nog niet is ingesteld.
-function link(booking) {
-  const p = path(booking);
-  const base = charge.config().publicUrl;
-  return p && base ? base + p : '';
+// Volledige links voor de gast; leeg als het publieke adres nog niet is ingesteld.
+const baseUrl = () => charge.config().publicUrl;
+const link = (booking) => (baseUrl() ? baseUrl() + path(booking) : '');
+// Korte link voor een mailing: alleen het boekingsnummer; de gast bevestigt met achternaam en aankomstdatum.
+const shortLink = (booking) => (baseUrl() ? `${baseUrl()}/${encodeURIComponent(booking.id)}` : '');
+
+// ---------------------------------------------------------------- toegangscontrole met achternaam + aankomstdatum
+const plain = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+// Klopt de achternaam? 'Smith' en 'van der Berg' passen bij 'John Smith' / 'Jan van der Berg': elk staartstuk van de naam (ook de hele
+// naam, voor kanalen die maar één woord doorgeven) telt. Te korte invoer wordt geweigerd.
+function nameMatches(guestName, input) {
+  const given = plain(input);
+  if (given.length < 2) return false;
+  const words = plain(guestName).split(' ').filter(Boolean);
+  return words.some((_, i) => words.slice(i).join(' ') === given);
 }
+
+// 2026-12-29, 29-12-2026, 29/12/2026 of 29.12.2026 -> '2026-12-29' (anders '')
+function parseDate(input) {
+  const t = String(input || '').trim();
+  let y; let m; let d;
+  let r = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t);
+  if (r) [, y, m, d] = r;
+  else if ((r = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/.exec(t))) [, d, m, y] = r;
+  else return '';
+  const iso = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  return dates.isValidDate(iso) ? iso : '';
+}
+
+const credentialsMatch = (booking, lastName, arrival) => nameMatches(booking.guestName, lastName) && parseDate(arrival) === booking.arrival;
 
 // ---------------------------------------------------------------- secties
 const sections = () => store.portal().sections || [];
@@ -184,7 +222,7 @@ function renderBody(body, vars = {}) {
 
 module.exports = {
   TRANSLATION_LANGS, LIMITS,
-  smoobuUrl, tokenOf, verify, path, link,
+  smoobuUrl, tokenOf, verify, path, link, shortLink, nameMatches, parseDate, credentialsMatch,
   sections, find, visibleFor, localize, save, remove, move,
   firstName, clockText, variables, renderBody,
 };
