@@ -771,3 +771,9 @@ details.translation summary { cursor: pointer; font-weight: 600; }
 details.translation[open] summary { margin-bottom: .8rem; }
 /* Publieke pagina's: de datumkiezer van de browser zelf laten staan (kalenderknop, native kiezer op telefoons) */
 .public-page input[type=date] { -webkit-appearance: auto; appearance: auto; cursor: pointer; }
+
+/* WiFi-QR op de sectiepagina van het gastenportaal */
+.wifi-qr { margin: 1.5rem 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
+.wifi-qr .qr { width: 11rem; max-width: 100%; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: #fff; }
+.wifi-qr svg { display: block; width: 100%; height: auto; }
+.wifi-qr figcaption { flex: 1 1 12rem; color: var(--faded); }

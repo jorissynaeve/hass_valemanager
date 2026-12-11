@@ -8,5 +8,11 @@
 </div>
 <article class="card panel rich">
   <%- section.html %>
+  <% if (section.wifiQr) { %>
+    <figure class="wifi-qr">
+      <div class="qr"><%- section.wifiQr.svg %></div>
+      <figcaption><b><%= t('p_wifi_scan') %></b><br><%= t('p_wifi_network') %>: <code><%= section.wifiQr.ssid %></code></figcaption>
+    </figure>
+  <% } %>
 </article>
 <%- include('_bottom') %>

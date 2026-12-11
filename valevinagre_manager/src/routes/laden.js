@@ -1,6 +1,6 @@
 'use strict';
 
-// Beheer van de publieke laadpagina: welk huis (van Huisconfig) bij welke accommodatie hoort, en het publieke adres.
+// Beheer van de laadpagina: welk huis (van Huisconfig) bij welke accommodatie hoort. Het publieke adres staat bij Portaal.
 
 const router = require('express').Router();
 const store = require('../store');
@@ -17,18 +17,13 @@ router.get('/', async (req, res) => {
     title: 'Laden',
     dir, dirError,
     apartments: store.bookingCache().apartments,
-    houses: cfg.houses, publicUrl: cfg.publicUrl,
-    publicPort: Number(process.env.PUBLIC_PORT) || 8100,
+    houses: cfg.houses,
     msg: String(req.query.msg || ''), err: String(req.query.err || ''),
   });
 });
 
 router.post('/', async (req, res) => {
   const cfg = charge.config();
-
-  // Publiek adres: leeg of een http(s)-adres zonder slot-schuine-streep.
-  const raw = String(req.body.publicUrl || '').trim().replace(/\/+$/, '');
-  if (raw && !/^https?:\/\/[^\s/?#]+(\/[^\s?#]*)?$/i.test(raw)) return back(req, res, 'Het publieke adres moet met http:// of https:// beginnen.', true);
 
   // Koppeling accommodatie → huis: alleen aanpassen als de lijst met huizen op te halen was.
   let houses = cfg.houses;
@@ -45,7 +40,7 @@ router.post('/', async (req, res) => {
     }
   }
 
-  charge.saveConfig({ houses, publicUrl: raw });
+  charge.saveConfig({ houses, publicUrl: cfg.publicUrl });
   return back(req, res, 'Opgeslagen.');
 });
 

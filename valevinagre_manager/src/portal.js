@@ -83,13 +83,14 @@ function nameMatches(guestName, input) {
   return words.some((_, i) => words.slice(i).join(' ') === given);
 }
 
-// 2026-12-29, 29-12-2026, 29/12/2026 of 29.12.2026 -> '2026-12-29' (anders '')
+// 2026-12-29, 29-12-2026, 29/12/2026 of 29.12.2026 -> '2026-12-29' (anders ''). Ook met jaartal van twee cijfers (29.12.26 = 2026),
+// zoals Smoobu's placeholder [arrivalDate] dat in sommige weergaven geeft.
 function parseDate(input) {
   const t = String(input || '').trim();
   let y; let m; let d;
   let r = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t);
   if (r) [, y, m, d] = r;
-  else if ((r = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/.exec(t))) [, d, m, y] = r;
+  else if ((r = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4}|\d{2})$/.exec(t))) { [, d, m, y] = r; if (y.length === 2) y = `20${y}`; }
   else return '';
   const iso = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
   return dates.isValidDate(iso) ? iso : '';
@@ -108,7 +109,7 @@ const visibleFor = (booking) => sections().filter((s) => appliesTo(s, booking.ap
 // Titel en tekst in de taal van de gast; wat niet vertaald is valt terug op de standaardtekst.
 function localize(section, lang) {
   const tr = section.tr?.[lang] || {};
-  return { id: section.id, title: tr.title || section.title, body: tr.body || section.body };
+  return { id: section.id, title: tr.title || section.title, body: tr.body || section.body, wifi: section.wifi || null };
 }
 
 function save(input) {
@@ -123,6 +124,14 @@ function save(input) {
     apartments: [...new Set([].concat(input.apartments || []).map(String))].filter((a) => known.has(a)),
     tr: {},
   };
+  // Optionele WiFi-QR: netwerknaam (+ wachtwoord, tenzij het netwerk open is). Zonder netwerknaam geen QR.
+  const ssid = String(input.wifi?.ssid ?? '').trim().slice(0, 32);
+  if (ssid) {
+    const security = ['WPA', 'WEP', 'nopass'].includes(input.wifi?.security) ? input.wifi.security : 'WPA';
+    const password = security === 'nopass' ? '' : String(input.wifi?.password ?? '').slice(0, 63);
+    if (security !== 'nopass' && !password) return { error: 'Vul bij de WiFi-QR ook het wachtwoord in (of kies “Open netwerk”).' };
+    next.wifi = { ssid, password, security };
+  }
   for (const lang of TRANSLATION_LANGS) {
     const t = { title: clean(input.tr?.[lang]?.title, LIMITS.title), body: clean(input.tr?.[lang]?.body, LIMITS.body) };
     if (t.title || t.body) next.tr[lang] = t;

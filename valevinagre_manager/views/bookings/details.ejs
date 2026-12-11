@@ -47,7 +47,7 @@
     <p class="hint">Voor een mailing: <a href="<%= portalShort %>" target="_blank" rel="noopener noreferrer"><%= portalShort %></a> (de gast bevestigt met achternaam en aankomstdatum)</p>
     <p class="hint">Rechtstreeks, zonder controle: <a href="<%= portalUrl %>" target="_blank" rel="noopener noreferrer"><%= portalUrl %></a></p>
   <% } else { %>
-    <p class="hint">Stel onder <a href="<%= url('/laden') %>">Laden</a> het publieke adres in om hier de links voor de gast te tonen. Pad zonder controle: <code><%= portalPath %></code></p>
+    <p class="hint">Stel onder <a href="<%= url('/portal') %>">Portaal</a> het publieke adres in om hier de links voor de gast te tonen. Pad zonder controle: <code><%= portalPath %></code></p>
   <% } %>
 </section>
 <section class="card panel">
@@ -60,7 +60,7 @@
   <% } else if (chargeUrl) { %>
     <p class="hint">Link voor de gast: <a href="<%= chargeUrl %>" target="_blank" rel="noopener noreferrer"><%= chargeUrl %></a></p>
   <% } else { %>
-    <p class="hint">Stel onder <a href="<%= url('/laden') %>">Laden</a> het publieke adres in om hier de link voor de gast te tonen. Boekingsnummer: <code><%= booking.id %></code>.</p>
+    <p class="hint">Stel onder <a href="<%= url('/portal') %>">Portaal</a> het publieke adres in om hier de link voor de gast te tonen. Boekingsnummer: <code><%= booking.id %></code>.</p>
   <% } %>
 </section>
 <%- include('../partials/footer') %>

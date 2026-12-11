@@ -38,13 +38,29 @@
 </section>
 
 <section class="card panel">
+  <h2>Publieke pagina</h2>
+  <p class="hint">
+    Het portaal en de laadpagina draaien op een aparte poort (<code><%= publicPort %></code>; standaard 8100, aanpasbaar bij <em>Configuratie → Netwerk</em> van de add-on).
+    Zet in je router een poortdoorverwijzing naar die poort van Home Assistant. De rest van de add-on blijft alleen via het Home Assistant-paneel bereikbaar.
+    Vul hieronder het adres in waarop de pagina van buitenaf bereikbaar is; daarmee toont de add-on bij elke boeking de links voor de gast.
+  </p>
+  <form method="post" action="<%= url('/portal/settings') %>">
+    <div class="field">
+      <label for="publicUrl">Publiek adres</label>
+      <input id="publicUrl" name="publicUrl" type="text" inputmode="url" autocomplete="off" placeholder="https://jouw-adres" value="<%= publicUrl %>">
+    </div>
+    <div class="actions-row"><button class="btn" type="submit">Opslaan</button></div>
+  </form>
+</section>
+
+<section class="card panel">
   <h2>Links voor de gast</h2>
   <p class="hint">
     <strong>Voor een mailing</strong> gebruik je <code>&lt;publiek adres&gt;/&lt;boekingsnummer&gt;</code> (in Smoobu bv. met de placeholder voor het boekingsnummer).
     De gast bevestigt dan met achternaam en aankomstdatum van de boeking en komt in het portaal. Per boekingsnummer zijn 20 foute pogingen per uur toegestaan, per IP-adres 10 per 10 minuten.<br>
     <strong>Rechtstreeks</strong> kan met <code>/?token=…&amp;bookingId=…</code>, dezelfde vorm als de gastenapp van Smoobu; dat token is niet te raden.
     Het token uit de Smoobu-link werkt hier ook.
-    <% if (!publicUrl) { %>Stel het publieke adres in onder <a href="<%= url('/laden') %>">Laden</a> om hier volledige links te zien.<% } %>
+    <% if (!publicUrl) { %>Vul hierboven het publieke adres in om hier volledige links te zien.<% } %>
   </p>
   <% if (!samples.length) { %>
     <p class="hint">Nog geen boekingen opgehaald.</p>

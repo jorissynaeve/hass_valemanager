@@ -59,6 +59,8 @@ module.exports = {
     p_gate_arrival: 'Arrival date',
     p_gate_submit: 'Open guest portal',
     p_gate_error: 'These details do not match this booking. Check the last name and the arrival date and try again.',
+    p_wifi_scan: 'Scan with your phone camera to connect',
+    p_wifi_network: 'Network',
     p_back_portal: 'Back to your guest portal',
   },
   nl: {
@@ -116,6 +118,8 @@ module.exports = {
     p_gate_arrival: 'Aankomstdatum',
     p_gate_submit: 'Gastenportaal openen',
     p_gate_error: 'Deze gegevens komen niet overeen met deze boeking. Controleer de achternaam en de aankomstdatum en probeer opnieuw.',
+    p_wifi_scan: 'Scan met de camera van uw telefoon om te verbinden',
+    p_wifi_network: 'Netwerk',
     p_back_portal: 'Terug naar uw gastenportaal',
   },
   fr: {
@@ -173,6 +177,8 @@ module.exports = {
     p_gate_arrival: 'Date d’arrivée',
     p_gate_submit: 'Ouvrir le portail invités',
     p_gate_error: 'Ces informations ne correspondent pas à cette réservation. Vérifiez le nom et la date d’arrivée, puis réessayez.',
+    p_wifi_scan: 'Scannez avec l’appareil photo de votre téléphone pour vous connecter',
+    p_wifi_network: 'Réseau',
     p_back_portal: 'Retour à votre portail invités',
   },
   de: {
@@ -230,6 +236,8 @@ module.exports = {
     p_gate_arrival: 'Anreisedatum',
     p_gate_submit: 'Gästeportal öffnen',
     p_gate_error: 'Diese Angaben passen nicht zu dieser Buchung. Prüfen Sie Nachname und Anreisedatum und versuchen Sie es erneut.',
+    p_wifi_scan: 'Mit der Handykamera scannen, um sich zu verbinden',
+    p_wifi_network: 'Netzwerk',
     p_back_portal: 'Zurück zu Ihrem Gästeportal',
   },
 };

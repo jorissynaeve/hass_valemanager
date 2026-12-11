@@ -25,6 +25,34 @@
   </section>
 
   <section class="card panel">
+    <h2>WiFi-QR (optioneel)</h2>
+    <p class="hint">
+      Met netwerknaam en wachtwoord toont de sectie een QR-code waarmee de gast met de camera van de telefoon verbindt. Zet de sectie bij één accommodatie,
+      want het wachtwoord hoort bij dat netwerk. Gebruikt het netwerk een eigen gebruikersnaam en wachtwoord (WPA-Enterprise), dan werkt een QR-code meestal niet.
+    </p>
+    <% const w = section.wifi || { ssid: '', password: '', security: 'WPA' }; %>
+    <div class="field-row">
+      <div class="field">
+        <label for="wifi_ssid">Netwerknaam (SSID)</label>
+        <input id="wifi_ssid" name="wifi_ssid" type="text" maxlength="32" autocomplete="off" value="<%= w.ssid %>">
+      </div>
+      <div class="field">
+        <label for="wifi_password">Wachtwoord</label>
+        <input id="wifi_password" name="wifi_password" type="text" maxlength="63" autocomplete="off" value="<%= w.password %>">
+      </div>
+    </div>
+    <div class="field">
+      <label for="wifi_security">Beveiliging</label>
+      <select id="wifi_security" name="wifi_security">
+        <option value="WPA" <%= w.security === 'WPA' ? 'selected' : '' %>>WPA / WPA2 / WPA3</option>
+        <option value="WEP" <%= w.security === 'WEP' ? 'selected' : '' %>>WEP</option>
+        <option value="nopass" <%= w.security === 'nopass' ? 'selected' : '' %>>Open netwerk (geen wachtwoord)</option>
+      </select>
+    </div>
+    <p class="hint">Leeg laten van de netwerknaam = geen QR-code.</p>
+  </section>
+
+  <section class="card panel">
     <h2>Voor welke accommodaties?</h2>
     <p class="hint">Niets aanvinken = alle accommodaties.</p>
     <% if (!apartments.length) { %>

@@ -14,6 +14,7 @@ const store = require('./store');
 const i18n = require('./publicI18n');
 const charge = require('./charge');
 const portal = require('./portal');
+const qr = require('./qr');
 const bookings = require('./bookings');
 const dates = require('./dates');
 const { counter } = require('./ratelimit');
@@ -124,7 +125,8 @@ function createApp() {
     if (req.query.section !== undefined) {
       const s = sections.find((x) => x.id === String(req.query.section));
       if (!s) return res.redirect(home);
-      return res.render('public/section', { ...common, section: { title: s.title, html: portal.renderBody(s.body, vars) } });
+      const wifiQr = s.wifi ? { svg: qr.svg(qr.wifiPayload(s.wifi), `WiFi ${s.wifi.ssid}`), ssid: s.wifi.ssid } : null;
+      return res.render('public/section', { ...common, section: { title: s.title, html: portal.renderBody(s.body, vars), wifiQr } });
     }
 
     const today = dates.today();
@@ -157,6 +159,7 @@ function createApp() {
   // ---- /<boekingsnummer>: toegang tot het portaal met achternaam + aankomstdatum (bv. voor de link in een mailing)
   const gate = (res, id, error = false) => res.status(error ? 401 : 200).render('public/gate', { id, error });
   const idRoute = '/:id(\\d{1,12})';
+  const clip = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
 
   app.get(idRoute, (req, res) => gate(res, req.params.id));
 
@@ -167,7 +170,7 @@ function createApp() {
     if (perBooking.count(id) >= PER_BOOKING.max) return tooMany(req, res, perBooking.retryAfter(id));
     const booking = bookings.find(id);
     // Onbekend boekingsnummer en foute gegevens geven dezelfde melding en tellen op dezelfde manier mee.
-    if (!booking || !portal.credentialsMatch(booking, String(req.body.lastName ?? '').slice(0, 100), String(req.body.arrival ?? '').slice(0, 20))) {
+    if (!booking || !portal.credentialsMatch(booking, clip(req.body.lastName, 100), clip(req.body.arrival, 20))) {
       misses.add(ip);
       perBooking.add(id);
       return gate(res, id, true);

@@ -2,7 +2,7 @@
 <div class="page-head">
   <div>
     <h1>Laden</h1>
-    <p class="lead">Een publieke pagina waar een gast met het boekingsnummer de laadsessies van het eigen verblijf ziet. Alleen lezen.</p>
+    <p class="lead">De laadsessies die een gast tijdens het verblijf zag in het gastenportaal. Hier koppel je de accommodaties aan Huisconfig. Alleen lezen.</p>
   </div>
 </div>
 
@@ -47,16 +47,10 @@
   <section class="card panel">
     <h2>2 · Publieke pagina</h2>
     <p class="hint">
-      De add-on luistert voor deze pagina op een aparte poort (<code><%= publicPort %></code>; standaard 8100, aanpasbaar bij <em>Configuratie → Netwerk</em> van de add-on).
-      Zet in je router een poortdoorverwijzing naar die poort van Home Assistant. De rest van de add-on blijft alleen via het Home Assistant-paneel bereikbaar.
-      Vul hieronder het adres in waarop de pagina van buitenaf bereikbaar is; daarmee toont de add-on bij elke boeking de link om aan de gast te geven.
+      De laadsessies staan voor de gast in het gastenportaal (tegel <em>Auto laden</em>) en, zonder persoonsgegevens, op <code>/&lt;boekingsnummer&gt;/charging</code>.
+      Het publieke adres en de poortdoorverwijzing stel je in onder <a href="<%= url('/portal') %>">Portaal</a>.
+      Op de laadpagina staat alleen: accommodatie, verblijfsperiode en de laadsessies (tijd, duur, kWh, tarief, kosten). Geen naam, e-mail of gegevens van andere huizen.
     </p>
-    <div class="field">
-      <label for="publicUrl">Publiek adres</label>
-      <input id="publicUrl" name="publicUrl" type="text" inputmode="url" autocomplete="off" placeholder="http://jouw-adres:<%= publicPort %>" value="<%= publicUrl %>">
-    </div>
-    <% if (publicUrl) { %><p class="hint">Voorbeeld: <code><%= publicUrl %>/12345678</code></p><% } %>
-    <p class="hint">Op de pagina staat alleen: accommodatie, verblijfsperiode en de laadsessies (tijd, duur, kWh, tarief, kosten). Geen naam, e-mail of gegevens van andere huizen.</p>
   </section>
 
   <div class="actions-row"><button class="btn" type="submit">Opslaan</button></div>
