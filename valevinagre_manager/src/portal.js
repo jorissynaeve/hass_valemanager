@@ -35,7 +35,9 @@ function smoobuUrl(booking) {
 
 function smoobuToken(booking) {
   try {
-    const t = new URL(booking.guestAppUrl).searchParams.get('token') || '';
+    // Smoobu geeft de link in twee vormen: ?token=…&bookingId=… en de korte ?t=…&b=…
+    const q = new URL(booking.guestAppUrl).searchParams;
+    const t = q.get('token') || q.get('t') || '';
     return TOKEN_RE.test(t) ? t : '';
   } catch {
     return '';
