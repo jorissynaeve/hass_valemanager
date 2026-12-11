@@ -1,7 +1,8 @@
 'use strict';
 
 // Het adres van de online check-in zoals de Smoobu-gastapp het zelf kent. De API van de gastapp (die ook de Smoobu-token van de boeking gebruikt)
-// geeft per boeking `onlineCheckInUrl`; dat is de pagina waar de gast direct kan inchecken. Is dat veld leeg of is Smoobu niet bereikbaar,
+// geeft per boeking `onlineCheckInUrl` (bovenaan in het antwoord, bv. https://login.smoobu.com/en/online-check-in/check-in/<code>); dat is de pagina
+// waar de gast direct kan inchecken. De gastapp toont de check-in alleen vóór aankomst, daarna is het veld leeg. Is dat veld leeg of is Smoobu niet bereikbaar,
 // dan blijft de knop naar de gastapp wijzen. Smoobu vervangt dit adres zelf na 30 dagen, dus het wordt maar kort onthouden.
 
 const ENDPOINT = 'https://login.smoobu.com/api-guest/bookings/';
@@ -20,12 +21,16 @@ const valid = (raw) => {
   }
 };
 
-// token: de Smoobu-token van de boeking (uit de gastenapp-link). Geeft '' als er geen (bruikbaar) adres is; gooit nooit.
-async function onlineCheckInUrl(bookingId, token) {
+// Smoobu zet de taal als eerste padonderdeel (/en/…); dezelfde taalvarianten kent Smoobu voor [onlineCheckInLinkNL] enz.
+const LANGS = new Set(['en', 'nl', 'fr', 'de']);
+const inLang = (url, lang) => (url && LANGS.has(lang) ? url.replace(/^(https:\/\/[^/]+)\/[a-z]{2}\/online-check-in\//, `$1/${lang}/online-check-in/`) : url);
+
+// token: de Smoobu-token van de boeking (uit de gastenapp-link). lang: taal van het portaal. Geeft '' als er geen (bruikbaar) adres is; gooit nooit.
+async function onlineCheckInUrl(bookingId, token, lang = '') {
   if (!token || !/^\d{1,12}$/.test(String(bookingId))) return '';
   const id = String(bookingId);
   const hit = cache.get(id);
-  if (hit && hit.until > Date.now()) return hit.url;
+  if (hit && hit.until > Date.now()) return inLang(hit.url, lang);
   let url = '';
   let ttl = TTL_FAIL_MS;
   try {
@@ -35,7 +40,7 @@ async function onlineCheckInUrl(bookingId, token) {
     });
     if (r.ok) {
       const j = await r.json();
-      url = valid(j?.data?.onlineCheckInUrl);
+      url = valid((j?.data ?? j)?.onlineCheckInUrl);
       ttl = TTL_MS;
     }
   } catch {
@@ -43,7 +48,7 @@ async function onlineCheckInUrl(bookingId, token) {
   }
   if (cache.size >= MAX_ENTRIES) cache.delete(cache.keys().next().value);
   cache.set(id, { url, until: Date.now() + ttl });
-  return url;
+  return inLang(url, lang);
 }
 
-module.exports = { onlineCheckInUrl, valid };
+module.exports = { onlineCheckInUrl, valid, inLang };

@@ -149,7 +149,7 @@ function createApp() {
     const checkin = checkinOf(booking, today);
     // Zolang er nog ingecheckt moet worden: rechtstreeks naar de check-in-pagina van Smoobu, anders naar de gastapp.
     const checkinHref = checkin && checkin.state !== 'done'
-      ? (await guestApi.onlineCheckInUrl(booking.id, portal.smoobuToken(booking))) || portal.smoobuUrl(booking)
+      ? (await guestApi.onlineCheckInUrl(booking.id, portal.smoobuToken(booking), lang)) || portal.smoobuUrl(booking)
       : '';
     return res.render('public/portal', {
       ...common,
